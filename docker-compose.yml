@@ -24,7 +24,7 @@ services:
     container_name: siphon
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "${SIPHON_PORT:-27453}:27453"
     env_file:
       - .env
     environment:
@@ -41,4 +41,4 @@ services:
     depends_on:
       - navidrome
     labels:
-      - "dev.dozzle.url=http://100.89.209.78:8000/"
+      - "dev.dozzle.url=http://100.89.209.78:27453/"

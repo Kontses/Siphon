@@ -3,323 +3,903 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Siphon — Navidrome Music Ingestor</title>
+  <title>Siphon</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0.45' stop-color='%23F5F5F7'/%3E%3Cstop offset='1' stop-color='%23FA233B'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='%2318181B'/%3E%3Cpath d='M22 36V24a10 10 0 0 1 20 0v19' fill='none' stroke='url(%23g)' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M42 48.5c-2.2 3-3 4.3-3 5.7a3 3 0 0 0 6 0c0-1.4-.8-2.7-3-5.7z' fill='%23FA233B'/%3E%3C/svg%3E" />
   <style>
     :root {
-      --bg: #0b1120;
-      --panel: #111827;
-      --panel-alt: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #10b981;
-      --accent-hover: #34d399;
-      --warn: #f59e0b;
-      --danger: #ef4444;
-      --info: #38bdf8;
+      --canvas: #131315;
+      --sidebar: #1a1a1d;
+      --toolbar: rgba(19, 19, 21, 0.78);
+      --surface: #202024;
+      --surface-elevated: rgba(32, 32, 36, 0.88);
+      --control-bg: #26262b;
+      --row-hover: rgba(255, 255, 255, 0.045);
+      --row-active: rgba(255, 255, 255, 0.085);
+      --hairline: rgba(255, 255, 255, 0.08);
+      --hairline-strong: rgba(255, 255, 255, 0.14);
+      --label-primary: #f5f5f7;
+      --label-secondary: #8e8e93;
+      --label-tertiary: #636366;
+      --accent: #fa233b;
+      --accent-hover: #ff375f;
+      --sys-green: #30d158;
+      --sys-blue: #0a84ff;
+      --sys-orange: #ff9f0a;
+      --sys-red: #ff453a;
+      --sys-purple: #bf5af2;
     }
-    * { box-sizing: border-box; }
+
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
     body {
       margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: "Inter", system-ui, -apple-system, sans-serif;
-      line-height: 1.45;
+      background: var(--canvas);
+      color: var(--label-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+      font-variant-numeric: tabular-nums;
     }
-    .container {
-      max-width: 1080px;
-      margin: 0 auto;
-      padding: 24px 16px 60px;
+
+    /* Διάταξη macOS Split View */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 236px minmax(0, 1fr);
+      min-height: 100vh;
     }
-    header {
+
+    /* Αριστερή Στήλη (macOS Sidebar) */
+    .sidebar {
+      background: var(--sidebar);
+      border-right: 1px solid var(--hairline);
+      padding: 18px 12px 14px;
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 10px 18px;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      border-radius: 7px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand-text {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.022em;
+      color: var(--label-primary);
+    }
+
+    .nav-section-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--label-tertiary);
+      letter-spacing: 0.02em;
+      padding: 14px 10px 6px;
+      text-transform: uppercase;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--label-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 400;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .nav-item:hover {
+      background: var(--row-hover);
+    }
+
+    .nav-item.active {
+      background: var(--row-active);
+      font-weight: 500;
+    }
+
+    .nav-item-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .nav-item-left span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .nav-icon {
+      width: 15px;
+      height: 15px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .nav-count {
+      font-size: 11.5px;
+      color: var(--label-secondary);
+    }
+
+    .sidebar-spacer {
+      flex: 1;
+    }
+
+    .sidebar-footer {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sys-meta {
+      padding: 4px 10px 6px;
+      font-size: 11px;
+      color: var(--label-tertiary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sys-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--sys-green);
+      flex-shrink: 0;
+    }
+
+    .sys-dot.offline {
+      background: var(--sys-red);
+    }
+
+    /* Κύριο Περιεχόμενο */
+    .main-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* Διάφανη Vibrancy Εργαλειοθήκη Κορυφής */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--toolbar);
+      backdrop-filter: saturate(180%) blur(24px);
+      -webkit-backdrop-filter: saturate(180%) blur(24px);
+      border-bottom: 1px solid var(--hairline);
+      padding: 14px 28px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      margin-bottom: 22px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border);
     }
-    .brand {
+
+    .ingest-bar {
+      display: flex;
+      flex: 1 1 480px;
+      max-width: 720px;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .input-wrap {
+      position: relative;
+      flex: 1;
       display: flex;
       align-items: center;
-      gap: 11px;
     }
-    .pulse {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 12px var(--accent);
+
+    .input-wrap svg {
+      position: absolute;
+      left: 10px;
+      width: 14px;
+      height: 14px;
+      color: var(--label-secondary);
+      pointer-events: none;
     }
-    .brand h1 {
-      margin: 0;
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-    .brand span {
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
-    .pill {
-      padding: 5px 11px;
-      border-radius: 999px;
-      background: var(--panel-alt);
-      border: 1px solid var(--border);
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 18px;
-    }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: flex-end;
-    }
-    .field {
-      flex: 1 1 200px;
-    }
-    .field label {
-      display: block;
-      font-size: 11.5px;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-    input, select {
+
+    input[type="text"],
+    input[type="url"],
+    input[type="password"],
+    select,
+    textarea {
       width: 100%;
-      padding: 8px 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--panel-alt);
-      color: var(--text);
-      font-size: 13.5px;
-      outline: none;
-    }
-    input:focus, select:focus {
-      border-color: var(--accent);
-    }
-    button {
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--panel-alt);
-      color: var(--text);
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 7px;
+      border: 1px solid var(--hairline);
+      background: var(--control-bg);
+      color: var(--label-primary);
+      font-family: inherit;
       font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .input-wrap input {
+      padding-left: 31px;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+      color: var(--label-tertiary);
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: rgba(250, 35, 59, 0.65);
+      background: #2b2b30;
+    }
+
+    textarea {
+      height: auto;
+      min-height: 120px;
+      padding: 9px 11px;
+      font-family: "SF Mono", ui-monospace, Consolas, monospace;
+      font-size: 12px;
+      resize: vertical;
+    }
+
+    .playlist-quick-inp {
+      width: 155px !important;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 7px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--control-bg);
+      color: var(--label-primary);
+      font-family: inherit;
+      font-size: 12.5px;
       font-weight: 500;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.12s ease, opacity 0.12s ease;
     }
-    button:hover {
-      border-color: var(--muted);
+
+    .btn:hover {
+      background: #323238;
     }
-    .btn-primary {
+
+    .btn:active {
+      opacity: 0.82;
+    }
+
+    .btn-accent {
       background: var(--accent);
-      border-color: var(--accent);
-      color: #022c22;
-      font-weight: 600;
+      border-color: transparent;
+      color: #ffffff;
+      font-weight: 500;
     }
-    .btn-primary:hover {
+
+    .btn-accent:hover {
       background: var(--accent-hover);
-      border-color: var(--accent-hover);
     }
-    .btn-danger {
-      border-color: rgba(239, 68, 68, 0.45);
-      color: #fca5a5;
+
+    .btn-ghost {
+      height: 27px;
+      padding: 0 9px;
+      border-color: transparent;
+      background: transparent;
+      color: var(--label-secondary);
+      font-size: 12px;
     }
-    .tabs {
+
+    .btn-ghost:hover {
+      background: var(--row-active);
+      color: var(--label-primary);
+    }
+
+    .btn-ghost-danger:hover {
+      color: var(--sys-red);
+      background: rgba(255, 69, 58, 0.12);
+    }
+
+    /* Επικεφαλίδα Ενότητας & Tracklist */
+    .content-body {
+      padding: 24px 28px 64px;
+    }
+
+    .view-header {
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 14px;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 18px;
     }
-    .tab.active {
-      background: rgba(16, 185, 129, 0.18);
-      border-color: var(--accent);
-      color: #a7f3d0;
+
+    .view-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.024em;
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
+
+    .view-subtitle {
+      font-size: 12.5px;
+      color: var(--label-secondary);
+    }
+
+    /* Apple Music Tracklist Grid */
+    .tracklist-header {
+      display: grid;
+      grid-template-columns: minmax(240px, 2.4fr) minmax(130px, 1.2fr) minmax(110px, 1fr) 128px 116px;
+      gap: 14px;
+      padding: 0 10px 8px;
+      border-bottom: 1px solid var(--hairline);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--label-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .track-row {
+      display: grid;
+      grid-template-columns: minmax(240px, 2.4fr) minmax(130px, 1.2fr) minmax(110px, 1fr) 128px 116px;
+      gap: 14px;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.035);
+      transition: background 0.1s ease;
+    }
+
+    .track-row:hover {
+      background: var(--row-hover);
+    }
+
+    .track-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .artwork {
+      width: 40px;
+      height: 40px;
+      border-radius: 6px;
+      background: #252529;
+      object-fit: cover;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      outline: 0.5px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .track-titles {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .track-name {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--label-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .track-artist {
+      font-size: 12px;
+      color: var(--label-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .track-artist a {
+      color: var(--label-tertiary);
+      text-decoration: none;
+    }
+
+    .track-artist a:hover {
+      color: var(--label-primary);
+      text-decoration: underline;
+    }
+
+    .track-error {
+      font-size: 11.5px;
+      color: var(--sys-red);
+      margin-top: 2px;
+      white-space: normal;
+      word-break: break-word;
+    }
+
+    .cell-muted {
+      font-size: 12.5px;
+      color: var(--label-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--label-secondary);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-completed { background: var(--sys-green); }
+    .dot-pending, .dot-editing { background: var(--sys-blue); }
+    .dot-processing { background: var(--sys-purple); }
+    .dot-needs_review { background: var(--sys-orange); }
+    .dot-failed { background: var(--sys-red); }
+
+    .actions-cell {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 2px;
+    }
+
+    .empty-state {
+      padding: 56px 20px;
+      text-align: center;
+      color: var(--label-secondary);
       font-size: 13.5px;
     }
-    th, td {
-      text-align: left;
-      padding: 11px 10px;
-      border-bottom: 1px solid rgba(51, 65, 85, 0.65);
-      vertical-align: top;
+
+    /* macOS Sheet Modals */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
     }
-    th {
-      font-size: 11.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--muted);
+
+    .sheet-backdrop[hidden] {
+      display: none !important;
     }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 600;
+
+    .sheet {
+      width: 430px;
+      max-width: 100%;
+      background: var(--surface-elevated);
+      backdrop-filter: saturate(180%) blur(32px);
+      -webkit-backdrop-filter: saturate(180%) blur(32px);
+      border: 0.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
     }
-    .st-completed { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
-    .st-pending, .st-editing { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
-    .st-processing { background: rgba(168, 85, 247, 0.22); color: #d8b4fe; }
-    .st-needs_review { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
-    .st-failed { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
-    .subtext {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 3px;
-      word-break: break-all;
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
     }
-    .err-text {
-      font-size: 12px;
-      color: #fca5a5;
-      margin-top: 4px;
-    }
-    .edit-box {
-      margin-top: 10px;
-      padding: 12px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-    }
-    .notice {
-      padding: 10px 13px;
+
+    .sheet-header img {
+      width: 46px;
+      height: 46px;
       border-radius: 8px;
-      margin-bottom: 14px;
-      font-size: 13px;
-      background: rgba(16, 185, 129, 0.14);
-      border: 1px solid rgba(52, 211, 153, 0.35);
-      color: #a7f3d0;
+      object-fit: cover;
+      outline: 0.5px solid rgba(255, 255, 255, 0.12);
     }
-    .notice.error {
-      background: rgba(239, 68, 68, 0.15);
-      border-color: rgba(248, 113, 113, 0.4);
-      color: #fecaca;
+
+    .sheet h3 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
     }
-    @media (max-width: 720px) {
-      th:nth-child(3), td:nth-child(3) { display: none; }
+
+    .sheet p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--label-secondary);
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--label-secondary);
+      margin-bottom: 5px;
+    }
+
+    .sheet-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--hairline);
+    }
+
+    /* macOS Notification Banner (πάνω δεξιά) */
+    .toast-banner {
+      position: fixed;
+      top: 16px;
+      right: 20px;
+      z-index: 120;
+      max-width: 360px;
+      background: rgba(34, 34, 38, 0.9);
+      backdrop-filter: saturate(180%) blur(24px);
+      -webkit-backdrop-filter: saturate(180%) blur(24px);
+      border: 0.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 11px 15px;
+      font-size: 12.5px;
+      color: var(--label-primary);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast-banner.error {
+      border-color: rgba(255, 69, 58, 0.45);
+      color: #ffd6d3;
+    }
+
+    /* Mobile / iOS Safari προσαρμογή */
+    .mobile-filters {
+      display: none;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 12px;
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 840px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        display: none;
+      }
+      .mobile-filters {
+        display: flex;
+      }
+      .toolbar {
+        padding: 12px 16px;
+      }
+      .content-body {
+        padding: 18px 16px 48px;
+      }
+      .tracklist-header {
+        display: none;
+      }
+      .track-row {
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+      }
+      .col-album, .col-playlist {
+        display: none;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
+  <div class="app-shell">
+    <!-- Αριστερή Στήλη πλοήγησης (macOS Apple Music Sidebar) -->
+    <aside class="sidebar">
       <div class="brand">
-        <span class="pulse"></span>
-        <div>
-          <h1>Siphon</h1>
-          <span>Self-Hosted Music Ingestor για Navidrome &amp; Amperfy</span>
+        <svg class="brand-icon" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="siphonGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0.45" stop-color="#F5F5F7" />
+              <stop offset="1" stop-color="#FA233B" />
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="14" fill="#222226" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" />
+          <path d="M22 36V24a10 10 0 0 1 20 0v19" fill="none" stroke="url(#siphonGrad)" stroke-width="5.6" stroke-linecap="round" />
+          <path d="M42 48.5c-2.2 3-3 4.3-3 5.7a3 3 0 0 0 6 0c0-1.4-.8-2.7-3-5.7z" fill="#FA233B" />
+        </svg>
+        <span class="brand-text">Siphon</span>
+      </div>
+
+      <div class="nav-section-title">Βιβλιοθήκη</div>
+      <nav class="nav-list" id="status-nav">
+        <button class="nav-item active" data-status="" data-title="Όλα τα Κομμάτια">
+          <span class="nav-item-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <span>Όλα τα Κομμάτια</span>
+          </span>
+        </button>
+        <button class="nav-item" data-status="pending" data-title="Σε Αναμονή">
+          <span class="nav-item-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+            <span>Σε Αναμονή</span>
+          </span>
+          <span class="nav-count" id="cnt-pending"></span>
+        </button>
+        <button class="nav-item" data-status="processing" data-title="Σε Εξέλιξη">
+          <span class="nav-item-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+            <span>Σε Εξέλιξη</span>
+          </span>
+        </button>
+        <button class="nav-item" data-status="needs_review" data-title="Προς Έλεγχο">
+          <span class="nav-item-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>Προς Έλεγχο</span>
+          </span>
+          <span class="nav-count" id="cnt-review"></span>
+        </button>
+        <button class="nav-item" data-status="failed" data-title="Αποτυχημένα">
+          <span class="nav-item-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            <span>Αποτυχημένα</span>
+          </span>
+        </button>
+        <button class="nav-item" data-status="completed" data-title="Ολοκληρωμένα">
+          <span class="nav-item-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            <span>Ολοκληρωμένα</span>
+          </span>
+        </button>
+      </nav>
+
+      <div class="nav-section-title">Λίστες (.m3u)</div>
+      <nav class="nav-list" id="playlists-nav">
+        <div class="sys-meta">Δεν υπάρχουν λίστες ακόμη</div>
+      </nav>
+
+      <div class="sidebar-spacer"></div>
+
+      <div class="sidebar-footer">
+        <button class="nav-item" type="button" id="scan-btn">
+          <span class="nav-item-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            <span>Σάρωση Navidrome</span>
+          </span>
+        </button>
+        <button class="nav-item" type="button" id="cookies-btn">
+          <span class="nav-item-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span id="cookies-label">YouTube Cookies</span>
+          </span>
+        </button>
+        <button class="nav-item" type="button" id="apikey-btn">
+          <span class="nav-item-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3"/></svg>
+            <span>Κλειδί API</span>
+          </span>
+        </button>
+        <div class="sys-meta">
+          <span class="sys-dot" id="worker-dot"></span>
+          <span id="sys-status-text">Σύνδεση...</span>
         </div>
       </div>
-      <div class="header-actions">
-        <span id="health-pill" class="pill">Σύνδεση...</span>
-        <button id="scan-btn" type="button">Scan Navidrome</button>
-        <button id="refresh-btn" type="button">Ανανέωση</button>
-      </div>
-    </header>
+    </aside>
 
-    <!-- Πλαίσιο εισαγωγής X-API-Key (αποθηκεύεται τοπικά στον browser) -->
-    <div id="auth-card" class="card" hidden>
-      <div class="row">
-        <div class="field">
-          <label for="api-key-input">Εισάγετε το API_KEY του Siphon (αποθηκεύεται τοπικά στον browser σας)</label>
-          <input type="password" id="api-key-input" placeholder="API_KEY από το .env" />
-        </div>
-        <button id="save-key-btn" class="btn-primary" type="button">Σύνδεση</button>
-      </div>
-    </div>
-
-    <div id="flash-box" class="notice" hidden></div>
-
-    <!-- Γρήγορη προσθήκη URL απευθείας από Web / Κινητό iOS -->
-    <div class="card">
-      <form id="ingest-form" class="row">
-        <div class="field" style="flex: 2 1 300px;">
-          <label for="ingest-url">Προσθήκη YouTube / YouTube Music URL (Κομμάτι ή Playlist)</label>
-          <input type="url" id="ingest-url" required placeholder="https://www.youtube.com/watch?v=..." />
-        </div>
-        <div class="field" style="flex: 1 1 160px;">
-          <label for="ingest-playlist">Λίστα .m3u (προαιρετικό)</label>
-          <input type="text" id="ingest-playlist" list="playlists-datalist" placeholder="π.χ. Chill" />
+    <!-- Κύριο Παράθυρο -->
+    <main class="main-pane">
+      <header class="toolbar">
+        <form id="ingest-form" class="ingest-bar">
+          <div class="input-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <input type="url" id="ingest-url" required placeholder="Επικόλληση συνδέσμου YouTube ή Playlist..." />
+          </div>
+          <input type="text" id="ingest-playlist" class="playlist-quick-inp" list="playlists-datalist" placeholder="Λίστα (προαιρετικό)" />
           <datalist id="playlists-datalist"></datalist>
+          <button type="submit" class="btn btn-accent">Προσθήκη</button>
+        </form>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn" id="refresh-btn" title="Ανανέωση λίστας">Ανανέωση</button>
         </div>
-        <button type="submit" class="btn-primary">Siphon +</button>
-      </form>
-    </div>
+      </header>
 
-    <!-- Φίλτρα Ουράς & Ιστορικού -->
-    <div class="tabs">
-      <button class="tab active" data-status="">Όλα</button>
-      <button class="tab" data-status="needs_review">Needs Review</button>
-      <button class="tab" data-status="pending">Στην Ουρά</button>
-      <button class="tab" data-status="processing">Εκτελούνται</button>
-      <button class="tab" data-status="failed">Αποτυχημένα</button>
-      <button class="tab" data-status="completed">Ολοκληρωμένα</button>
-    </div>
+      <div class="content-body">
+        <!-- Γρήγορα φίλτρα για iPhone / μικρές οθόνες -->
+        <div class="mobile-filters">
+          <button class="btn" onclick="selectStatusFilter('', 'Όλα τα Κομμάτια')">Όλα</button>
+          <button class="btn" onclick="selectStatusFilter('needs_review', 'Προς Έλεγχο')">Έλεγχος</button>
+          <button class="btn" onclick="selectStatusFilter('pending', 'Σε Αναμονή')">Ουρά</button>
+          <button class="btn" onclick="selectStatusFilter('failed', 'Αποτυχημένα')">Σφάλματα</button>
+          <button class="btn" onclick="openCookiesSheet()">Cookies</button>
+        </div>
 
-    <div class="card" style="padding: 6px 14px; overflow-x: auto;">
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Κομμάτι / Metadata</th>
-            <th>Λίστα &amp; Αρχείο</th>
-            <th>Κατάσταση</th>
-            <th>Ενέργειες</th>
-          </tr>
-        </thead>
-        <tbody id="jobs-tbody">
-          <tr><td colspan="5" class="subtext">Φόρτωση εργασιών...</td></tr>
-        </tbody>
-      </table>
+        <div class="view-header">
+          <h1 class="view-title" id="current-view-title">Όλα τα Κομμάτια</h1>
+          <span class="view-subtitle" id="current-view-count"></span>
+        </div>
+
+        <div class="tracklist-header">
+          <div>Κομμάτι</div>
+          <div>Άλμπουμ</div>
+          <div>Λίστα</div>
+          <div>Κατάσταση</div>
+          <div style="text-align:right;">Ενέργειες</div>
+        </div>
+
+        <div id="tracklist-body"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Ειδοποίηση (macOS Toast Banner) -->
+  <div id="toast-banner" class="toast-banner" hidden></div>
+
+  <!-- Sheet 1: Κλειδί API -->
+  <div id="auth-sheet" class="sheet-backdrop" hidden>
+    <div class="sheet">
+      <div class="sheet-header">
+        <div>
+          <h3>Σύνδεση στο Siphon</h3>
+          <p>Εισάγετε το <code>API_KEY</code> που έχετε ορίσει στο αρχείο <code>.env</code>.</p>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="api-key-input">Κλειδί API (X-API-Key)</label>
+        <input type="password" id="api-key-input" placeholder="Εισαγωγή API_KEY..." />
+      </div>
+      <div class="sheet-footer">
+        <button type="button" class="btn" id="close-auth-btn">Κλείσιμο</button>
+        <button type="button" class="btn btn-accent" id="save-key-btn">Αποθήκευση</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sheet 2: Επεξεργασία Metadata Κομματιού -->
+  <div id="edit-sheet" class="sheet-backdrop" hidden>
+    <div class="sheet">
+      <div class="sheet-header">
+        <img id="edit-artwork" src="" alt="" />
+        <div style="min-width:0;">
+          <h3 id="edit-heading">Επεξεργασία Κομματιού</h3>
+          <p>Άμεση ενημέρωση tags (.m4a) και φακέλου στο Navidrome.</p>
+        </div>
+      </div>
+      <input type="hidden" id="edit-job-id" />
+      <div class="form-group">
+        <label for="edit-artist">Καλλιτέχνης</label>
+        <input type="text" id="edit-artist" />
+      </div>
+      <div class="form-group">
+        <label for="edit-title">Τίτλος</label>
+        <input type="text" id="edit-title" />
+      </div>
+      <div class="form-group">
+        <label for="edit-album">Άλμπουμ</label>
+        <input type="text" id="edit-album" placeholder="Singles" />
+      </div>
+      <div class="form-group">
+        <label for="edit-playlist">Λίστα (.m3u)</label>
+        <input type="text" id="edit-playlist" list="playlists-datalist" placeholder="Χωρίς λίστα" />
+      </div>
+      <div class="sheet-footer">
+        <button type="button" class="btn" id="cancel-edit-btn">Ακύρωση</button>
+        <button type="button" class="btn btn-accent" id="save-edit-btn">Αποθήκευση</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sheet 3: YouTube Cookies -->
+  <div id="cookies-sheet" class="sheet-backdrop" hidden>
+    <div class="sheet">
+      <div class="sheet-header">
+        <div>
+          <h3>YouTube Cookies</h3>
+          <p id="cookies-detail">Για servers όπου το YouTube ζητά επιβεβαίωση λογαριασμού.</p>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="cookies-file-inp">Αρχείο cookies.txt (Netscape format)</label>
+        <input type="file" id="cookies-file-inp" accept=".txt" style="padding-top:4px;" />
+      </div>
+      <div class="form-group">
+        <label for="cookies-textarea">Ή επικόλληση περιεχομένου</label>
+        <textarea id="cookies-textarea" placeholder="# Netscape HTTP Cookie File&#10;.youtube.com&#9;TRUE&#9;/&#9;TRUE&#9;..."></textarea>
+      </div>
+      <div class="sheet-footer">
+        <button type="button" class="btn btn-ghost-danger" id="delete-cookies-btn" style="margin-right:auto;">Διαγραφή</button>
+        <button type="button" class="btn" id="close-cookies-btn">Ακύρωση</button>
+        <button type="button" class="btn btn-accent" id="save-cookies-btn">Αποθήκευση</button>
+      </div>
     </div>
   </div>
 
   <script>
-    // Ελαφρύς client διαχείρισης ουράς και review metadata του Siphon
+    // Εφαρμογή διαχείρισης Siphon (Apple Music / macOS HIG)
     const STORAGE_KEY = "siphon_api_key";
-    let currentFilter = "";
-    let openEditJobId = null;
-    let knownPlaylists = [];
+    let currentStatusFilter = "";
+    let currentPlaylistFilter = "";
+    let cachedJobs = [];
 
-    const authCard = document.getElementById("auth-card");
-    const apiKeyInput = document.getElementById("api-key-input");
-    const healthPill = document.getElementById("health-pill");
-    const jobsTbody = document.getElementById("jobs-tbody");
-    const flashBox = document.getElementById("flash-box");
+    const STATUS_LABELS = {
+      completed: "Ολοκληρώθηκε",
+      pending: "Σε αναμονή",
+      editing: "Επεξεργασία",
+      processing: "Λήψη...",
+      needs_review: "Προς έλεγχο",
+      failed: "Απέτυχε",
+    };
+
+    const authSheet = document.getElementById("auth-sheet");
+    const editSheet = document.getElementById("edit-sheet");
+    const cookiesSheet = document.getElementById("cookies-sheet");
+    const toastBanner = document.getElementById("toast-banner");
+    const tracklistBody = document.getElementById("tracklist-body");
 
     function getApiKey() {
       return localStorage.getItem(STORAGE_KEY) || "";
     }
 
-    function showFlash(msg, isError = false) {
-      flashBox.hidden = false;
-      flashBox.className = `notice${isError ? " error" : ""}`;
-      flashBox.textContent = msg;
-      setTimeout(() => { flashBox.hidden = true; }, 4500);
+    let toastTimer = null;
+    function notify(message, isError = false) {
+      if (toastTimer) clearTimeout(toastTimer);
+      toastBanner.hidden = false;
+      toastBanner.className = `toast-banner${isError ? " error" : ""}`;
+      toastBanner.textContent = message;
+      toastTimer = setTimeout(() => { toastBanner.hidden = true; }, 4000);
     }
 
     async function apiFetch(path, options = {}) {
       const key = getApiKey();
       if (!key) {
-        authCard.hidden = false;
-        throw new Error("Απαιτείται API Key.");
+        authSheet.hidden = false;
+        throw new Error("Εισάγετε το API Key σας.");
       }
       const resp = await fetch(path, {
         ...options,
@@ -329,11 +909,11 @@
         },
       });
       if (resp.status === 401) {
-        authCard.hidden = false;
-        healthPill.textContent = "Μη έγκυρο API Key";
-        throw new Error("Μη έγκυρο X-API-Key.");
+        authSheet.hidden = false;
+        document.getElementById("worker-dot").classList.add("offline");
+        document.getElementById("sys-status-text").textContent = "Απαιτείται API Key";
+        throw new Error("Μη έγκυρο Κλειδί API.");
       }
-      authCard.hidden = true;
       if (resp.status === 204) return null;
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
@@ -341,124 +921,183 @@
     }
 
     function escapeHtml(str) {
-      const div = document.createElement("div");
-      div.textContent = str || "";
-      return div.innerHTML;
+      const d = document.createElement("div");
+      d.textContent = str || "";
+      return d.innerHTML;
     }
 
-    async function loadHealthAndPlaylists() {
+    function thumbUrl(sourceId) {
+      return `https://i.ytimg.com/vi/${encodeURIComponent(sourceId)}/mqdefault.jpg`;
+    }
+
+    async function refreshSystemState() {
       try {
-        const [h, pl] = await Promise.all([
+        const [h, pl, ck] = await Promise.all([
           apiFetch("/api/health"),
           apiFetch("/api/playlists"),
+          apiFetch("/api/cookies/status"),
         ]);
-        healthPill.textContent = `Worker: ${h.worker_running ? "Ενεργός" : "Ανενεργός"} • yt-dlp ${h.yt_dlp_version} • Review: ${h.needs_review_jobs}`;
-        knownPlaylists = (pl && pl.playlists) || [];
-        const dl = document.getElementById("playlists-datalist");
-        dl.innerHTML = knownPlaylists.map((p) => `<option value="${escapeHtml(p)}"></option>`).join("");
+
+        const dot = document.getElementById("worker-dot");
+        dot.classList.toggle("offline", !h.worker_running);
+        document.getElementById("sys-status-text").textContent =
+          `yt-dlp ${h.yt_dlp_version}${h.ffmpeg_available ? "" : " · Χωρίς FFmpeg"}`;
+
+        document.getElementById("cnt-pending").textContent = h.pending_jobs > 0 ? h.pending_jobs : "";
+        document.getElementById("cnt-review").textContent = h.needs_review_jobs > 0 ? h.needs_review_jobs : "";
+
+        const ckLabel = document.getElementById("cookies-label");
+        ckLabel.textContent = ck && ck.configured ? "Cookies (Ενεργά)" : "YouTube Cookies";
+        document.getElementById("cookies-detail").textContent =
+          ck && ck.configured
+            ? `Ενεργά (${ck.youtube_cookies_count} YouTube cookies αποθηκευμένα).`
+            : "Δεν έχει αποθηκευτεί αρχείο cookies.txt.";
+
+        const lists = (pl && pl.playlists) || [];
+        document.getElementById("playlists-datalist").innerHTML =
+          lists.map((name) => `<option value="${escapeHtml(name)}"></option>`).join("");
+
+        const plNav = document.getElementById("playlists-nav");
+        if (!lists.length) {
+          plNav.innerHTML = `<div class="sys-meta">Δεν υπάρχουν λίστες ακόμη</div>`;
+        } else {
+          plNav.innerHTML = lists.map((name) => `
+            <button class="nav-item${currentPlaylistFilter === name ? " active" : ""}" onclick="selectPlaylistFilter(${JSON.stringify(name).replace(/"/g, '&quot;')})">
+              <span class="nav-item-left">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                <span>${escapeHtml(name)}</span>
+              </span>
+            </button>
+          `).join("");
+        }
       } catch (_) {}
     }
 
-    async function loadJobs() {
-      // Αν ο χρήστης επεξεργάζεται μια γραμμή, δεν κάνουμε auto-rerender τον πίνακα
-      if (openEditJobId !== null) return;
+    async function refreshJobs() {
       try {
-        const q = currentFilter ? `?status=${encodeURIComponent(currentFilter)}` : "";
+        const q = currentStatusFilter ? `?status=${encodeURIComponent(currentStatusFilter)}` : "";
         const jobs = await apiFetch(`/api/jobs${q}`);
-        renderJobs(jobs);
+        cachedJobs = jobs;
+        renderTracklist();
       } catch (err) {
-        jobsTbody.innerHTML = `<tr><td colspan="5" class="err-text">${escapeHtml(err.message)}</td></tr>`;
+        tracklistBody.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
       }
     }
 
-    function renderJobs(jobs) {
-      if (!jobs.length) {
-        jobsTbody.innerHTML = `<tr><td colspan="5" class="subtext">Δεν βρέθηκαν εργασίες για το επιλεγμένο φίλτρο.</td></tr>`;
+    function renderTracklist() {
+      const visible = currentPlaylistFilter
+        ? cachedJobs.filter((j) => (j.playlist_name || "") === currentPlaylistFilter)
+        : cachedJobs;
+
+      document.getElementById("current-view-count").textContent =
+        `${visible.length} ${visible.length === 1 ? "κομμάτι" : "κομμάτια"}`;
+
+      if (!visible.length) {
+        tracklistBody.innerHTML = `<div class="empty-state">Δεν υπάρχουν κομμάτια σε αυτή την προβολή.</div>`;
         return;
       }
 
-      jobsTbody.innerHTML = jobs.map((j) => {
-        const artist = j.override_artist || j.detected_artist || "—";
+      tracklistBody.innerHTML = visible.map((j) => {
+        const artist = j.override_artist || j.detected_artist || "Άγνωστος καλλιτέχνης";
         const title = j.override_title || j.detected_title || j.source_id;
         const album = j.override_album || j.detected_album || "Singles";
-        const conf = j.confidence != null ? ` • Conf: ${Math.round(j.confidence * 100)}%` : "";
-        const canCancel = ["pending", "editing", "failed"].includes(j.status);
+        const statusText = STATUS_LABELS[j.status] || j.status;
         const canRetry = j.status === "failed";
+        const canDelete = ["pending", "editing", "failed"].includes(j.status);
 
         return `
-          <tr id="row-${j.id}">
-            <td>#${j.id}</td>
-            <td>
-              <strong>${escapeHtml(artist)} — ${escapeHtml(title)}</strong>
-              <div class="subtext">Άλμπουμ: ${escapeHtml(album)}${conf} • <a href="${escapeHtml(j.source_url)}" target="_blank" style="color:#38bdf8;">YouTube ↗</a></div>
-              ${j.error_message ? `<div class="err-text">${escapeHtml(j.error_message)}</div>` : ""}
-              <div id="edit-slot-${j.id}"></div>
-            </td>
-            <td>
-              <div>${j.playlist_name ? `Λίστα: <strong>${escapeHtml(j.playlist_name)}</strong>` : "—"}</div>
-              ${j.file_path ? `<div class="subtext">${escapeHtml(j.file_path)}</div>` : ""}
-            </td>
-            <td><span class="badge st-${escapeHtml(j.status)}">${escapeHtml(j.status)}</span></td>
-            <td>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" onclick="openInlineEdit(${j.id}, ${JSON.stringify(artist).replace(/"/g, '&quot;')}, ${JSON.stringify(title).replace(/"/g, '&quot;')}, ${JSON.stringify(album).replace(/"/g, '&quot;')}, ${JSON.stringify(j.playlist_name || '').replace(/"/g, '&quot;')})">Edit</button>
-                ${canRetry ? `<button type="button" class="btn-primary" onclick="retryJob(${j.id})">Retry</button>` : ""}
-                ${canCancel ? `<button type="button" class="btn-danger" onclick="deleteJob(${j.id})">✕</button>` : ""}
+          <div class="track-row">
+            <div class="track-main">
+              <img class="artwork" src="${thumbUrl(j.source_id)}" alt="" loading="lazy" />
+              <div class="track-titles">
+                <div class="track-name" title="${escapeHtml(title)}">${escapeHtml(title)}</div>
+                <div class="track-artist">
+                  <span>${escapeHtml(artist)}</span>
+                  <span>·</span>
+                  <a href="${escapeHtml(j.source_url)}" target="_blank" rel="noopener">YouTube ↗</a>
+                </div>
+                ${j.error_message ? `<div class="track-error">${escapeHtml(j.error_message)}</div>` : ""}
               </div>
-            </td>
-          </tr>
+            </div>
+            <div class="cell-muted col-album" title="${escapeHtml(album)}">${escapeHtml(album)}</div>
+            <div class="cell-muted col-playlist">${j.playlist_name ? escapeHtml(j.playlist_name) : "—"}</div>
+            <div class="status-cell">
+              <span class="status-dot dot-${escapeHtml(j.status)}"></span>
+              <span>${escapeHtml(statusText)}</span>
+            </div>
+            <div class="actions-cell">
+              ${canRetry ? `<button type="button" class="btn-ghost" onclick="retryJob(${j.id})">Επανάληψη</button>` : ""}
+              <button type="button" class="btn-ghost" onclick="openEditSheet(${j.id})">Επεξεργασία</button>
+              ${canDelete ? `<button type="button" class="btn-ghost btn-ghost-danger" onclick="deleteJob(${j.id})" title="Αφαίρεση">✕</button>` : ""}
+            </div>
+          </div>
         `;
       }).join("");
     }
 
-    window.openInlineEdit = (id, artist, title, album, playlist) => {
-      openEditJobId = id;
-      const slot = document.getElementById(`edit-slot-${id}`);
-      slot.innerHTML = `
-        <div class="edit-box">
-          <div class="row" style="margin-bottom:8px;">
-            <div class="field"><label>Καλλιτέχνης</label><input id="ed-art-${id}" value="${escapeHtml(artist === '—' ? '' : artist)}" /></div>
-            <div class="field"><label>Τίτλος</label><input id="ed-tit-${id}" value="${escapeHtml(title)}" /></div>
-          </div>
-          <div class="row" style="margin-bottom:10px;">
-            <div class="field"><label>Άλμπουμ</label><input id="ed-alb-${id}" value="${escapeHtml(album)}" /></div>
-            <div class="field"><label>Λίστα .m3u</label><input id="ed-pl-${id}" list="playlists-datalist" value="${escapeHtml(playlist)}" /></div>
-          </div>
-          <div style="display:flex; gap:8px; justify-content:flex-end;">
-            <button type="button" onclick="closeInlineEdit(${id})">Άκυρο</button>
-            <button type="button" class="btn-primary" onclick="saveInlineEdit(${id})">Αποθήκευση &amp; Εφαρμογή</button>
-          </div>
-        </div>
-      `;
+    window.selectStatusFilter = (statusVal, titleText) => {
+      currentStatusFilter = statusVal;
+      currentPlaylistFilter = "";
+      document.getElementById("current-view-title").textContent = titleText;
+      document.querySelectorAll("#status-nav .nav-item").forEach((b) => {
+        b.classList.toggle("active", (b.dataset.status || "") === statusVal);
+      });
+      document.querySelectorAll("#playlists-nav .nav-item").forEach((b) => b.classList.remove("active"));
+      refreshJobs();
     };
 
-    window.closeInlineEdit = (id) => {
-      openEditJobId = null;
-      const slot = document.getElementById(`edit-slot-${id}`);
-      if (slot) slot.innerHTML = "";
-      loadJobs();
+    window.selectPlaylistFilter = (playlistName) => {
+      currentStatusFilter = "";
+      currentPlaylistFilter = playlistName;
+      document.getElementById("current-view-title").textContent = playlistName;
+      document.querySelectorAll("#status-nav .nav-item").forEach((b) => b.classList.remove("active"));
+      refreshSystemState();
+      refreshJobs();
     };
 
-    window.saveInlineEdit = async (id) => {
+    document.querySelectorAll("#status-nav .nav-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectStatusFilter(btn.dataset.status || "", btn.dataset.title || "Βιβλιοθήκη");
+      });
+    });
+
+    window.openEditSheet = (jobId) => {
+      const job = cachedJobs.find((x) => x.id === jobId);
+      if (!job) return;
+      document.getElementById("edit-job-id").value = job.id;
+      document.getElementById("edit-artwork").src = thumbUrl(job.source_id);
+      document.getElementById("edit-artist").value = job.override_artist || job.detected_artist || "";
+      document.getElementById("edit-title").value = job.override_title || job.detected_title || "";
+      document.getElementById("edit-album").value = job.override_album || job.detected_album || "Singles";
+      document.getElementById("edit-playlist").value = job.playlist_name || "";
+      editSheet.hidden = false;
+    };
+
+    document.getElementById("cancel-edit-btn").addEventListener("click", () => {
+      editSheet.hidden = true;
+    });
+
+    document.getElementById("save-edit-btn").addEventListener("click", async () => {
+      const id = Number(document.getElementById("edit-job-id").value);
       try {
         await apiFetch(`/api/jobs/${id}`, {
           method: "PATCH",
           body: JSON.stringify({
-            artist: document.getElementById(`ed-art-${id}`).value.trim(),
-            title: document.getElementById(`ed-tit-${id}`).value.trim(),
-            album: document.getElementById(`ed-alb-${id}`).value.trim(),
-            playlist_name: document.getElementById(`ed-pl-${id}`).value.trim(),
+            artist: document.getElementById("edit-artist").value.trim(),
+            title: document.getElementById("edit-title").value.trim(),
+            album: document.getElementById("edit-album").value.trim(),
+            playlist_name: document.getElementById("edit-playlist").value.trim(),
             requeue: true,
           }),
         });
-        openEditJobId = null;
-        showFlash(`Το job #${id} ενημερώθηκε επιτυχώς!`);
-        await loadHealthAndPlaylists();
-        await loadJobs();
+        editSheet.hidden = true;
+        notify("Τα metadata ενημερώθηκαν.");
+        await refreshSystemState();
+        await refreshJobs();
       } catch (err) {
-        showFlash(err.message, true);
+        notify(err.message, true);
       }
-    };
+    });
 
     window.retryJob = async (id) => {
       try {
@@ -466,31 +1105,23 @@
           method: "PATCH",
           body: JSON.stringify({ requeue: true }),
         });
-        showFlash(`Το job #${id} μπήκε ξανά στην ουρά.`);
-        await loadJobs();
+        notify("Το κομμάτι μπήκε ξανά στην ουρά.");
+        await refreshJobs();
       } catch (err) {
-        showFlash(err.message, true);
+        notify(err.message, true);
       }
     };
 
     window.deleteJob = async (id) => {
       try {
         await apiFetch(`/api/jobs/${id}`, { method: "DELETE" });
-        showFlash(`Το job #${id} αφαιρέθηκε.`);
-        await loadJobs();
+        notify("Αφαιρέθηκε από την ουρά.");
+        await refreshSystemState();
+        await refreshJobs();
       } catch (err) {
-        showFlash(err.message, true);
+        notify(err.message, true);
       }
     };
-
-    document.getElementById("save-key-btn").addEventListener("click", () => {
-      const val = apiKeyInput.value.trim();
-      if (val) {
-        localStorage.setItem(STORAGE_KEY, val);
-        loadHealthAndPlaylists();
-        loadJobs();
-      }
-    });
 
     document.getElementById("ingest-form").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -505,54 +1136,108 @@
           }),
         });
         urlInp.value = "";
-        showFlash(`Προστέθηκαν ${res.queued_count} κομμάτια (Παραλείφθηκαν διπλότυπα: ${res.skipped_duplicates}).`);
-        await loadHealthAndPlaylists();
-        await loadJobs();
+        if (res.queued_count === 0 && res.skipped_duplicates > 0) {
+          notify("Υπάρχει ήδη στη βιβλιοθήκη σας.");
+        } else {
+          notify(`Προστέθηκαν ${res.queued_count} κομμάτια στην ουρά.`);
+        }
+        await refreshSystemState();
+        await refreshJobs();
       } catch (err) {
-        showFlash(err.message, true);
+        notify(err.message, true);
       }
     });
 
     document.getElementById("scan-btn").addEventListener("click", async () => {
       try {
         const res = await apiFetch("/api/navidrome/scan", { method: "POST" });
-        showFlash(
+        notify(
           res.triggered
-            ? "Στάλθηκε εντολή startScan στο Navidrome!"
-            : "Δεν έχουν οριστεί διαπιστευτήρια Navidrome στο .env (το Navidrome θα κάνει αυτόματο scan ανά 1m)."
+            ? "Ξεκίνησε σάρωση βιβλιοθήκης στο Navidrome."
+            : "Το Navidrome σαρώνει αυτόματα κάθε 1 λεπτό (δεν ορίστηκαν Subsonic credentials)."
         );
       } catch (err) {
-        showFlash(err.message, true);
+        notify(err.message, true);
+      }
+    });
+
+    window.openCookiesSheet = () => { cookiesSheet.hidden = false; };
+    document.getElementById("cookies-btn").addEventListener("click", openCookiesSheet);
+    document.getElementById("close-cookies-btn").addEventListener("click", () => { cookiesSheet.hidden = true; });
+
+    document.getElementById("cookies-file-inp").addEventListener("change", async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f) document.getElementById("cookies-textarea").value = await f.text();
+    });
+
+    document.getElementById("save-cookies-btn").addEventListener("click", async () => {
+      const content = document.getElementById("cookies-textarea").value.trim();
+      if (!content) return notify("Επιλέξτε αρχείο ή επικολλήστε περιεχόμενο cookies.txt.", true);
+      try {
+        const res = await apiFetch("/api/cookies", {
+          method: "POST",
+          body: JSON.stringify({ content }),
+        });
+        document.getElementById("cookies-textarea").value = "";
+        cookiesSheet.hidden = true;
+        notify(`Αποθηκεύτηκαν ${res.youtube_cookies_count} YouTube cookies.`);
+        await refreshSystemState();
+      } catch (err) {
+        notify(err.message, true);
+      }
+    });
+
+    document.getElementById("delete-cookies-btn").addEventListener("click", async () => {
+      try {
+        await apiFetch("/api/cookies", { method: "DELETE" });
+        cookiesSheet.hidden = true;
+        notify("Τα YouTube cookies διαγράφηκαν.");
+        await refreshSystemState();
+      } catch (err) {
+        notify(err.message, true);
+      }
+    });
+
+    document.getElementById("apikey-btn").addEventListener("click", () => {
+      document.getElementById("api-key-input").value = getApiKey();
+      authSheet.hidden = false;
+    });
+    document.getElementById("close-auth-btn").addEventListener("click", () => { authSheet.hidden = true; });
+    document.getElementById("save-key-btn").addEventListener("click", () => {
+      const val = document.getElementById("api-key-input").value.trim();
+      if (val) {
+        localStorage.setItem(STORAGE_KEY, val);
+        authSheet.hidden = true;
+        refreshSystemState();
+        refreshJobs();
       }
     });
 
     document.getElementById("refresh-btn").addEventListener("click", () => {
-      openEditJobId = null;
-      loadHealthAndPlaylists();
-      loadJobs();
+      refreshSystemState();
+      refreshJobs();
     });
 
-    document.querySelectorAll(".tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentFilter = btn.dataset.status || "";
-        openEditJobId = null;
-        loadJobs();
-      });
+    // Κλείσιμο sheets με Escape
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        editSheet.hidden = true;
+        cookiesSheet.hidden = true;
+        if (getApiKey()) authSheet.hidden = true;
+      }
     });
 
     if (!getApiKey()) {
-      authCard.hidden = false;
+      authSheet.hidden = false;
     } else {
-      loadHealthAndPlaylists();
-      loadJobs();
+      refreshSystemState();
+      refreshJobs();
     }
 
     setInterval(() => {
-      if (getApiKey() && openEditJobId === null) {
-        loadHealthAndPlaylists();
-        loadJobs();
+      if (getApiKey() && editSheet.hidden && cookiesSheet.hidden && authSheet.hidden) {
+        refreshSystemState();
+        refreshJobs();
       }
     }, 4000);
   </script>

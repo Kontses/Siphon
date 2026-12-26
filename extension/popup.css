@@ -1,18 +1,24 @@
-/* Στυλ για το Popup Ρυθμίσεων του Siphon Extension */
+/* Σχεδίαση Popover Ρυθμίσεων Siphon σε στυλ macOS / iOS System Settings */
+
+* {
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+}
 
 body {
   margin: 0;
-  width: 330px;
-  background: #0f172a;
-  color: #f8fafc;
-  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  width: 332px;
+  background: #18181b;
+  color: #f5f5f7;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
 }
 
-.card {
-  padding: 16px;
+.popover {
+  padding: 15px 16px 16px;
 }
 
-.header {
+.topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -22,96 +28,121 @@ body {
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
 }
 
-.dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #10b981;
-  box-shadow: 0 0 10px #10b981;
+.brand-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
 }
 
-.brand h1 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+.brand-title {
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
-.dash-link {
-  color: #34d399;
+.lib-link {
+  color: #fa233b;
   font-size: 12px;
-  text-decoration: none;
   font-weight: 500;
+  text-decoration: none;
 }
 
-.dash-link:hover {
+.lib-link:hover {
   text-decoration: underline;
 }
 
-.field {
-  margin-bottom: 11px;
+/* Inset Grouped Table (Apple HIG) */
+.grouped-card {
+  background: #232327;
+  border: 0.5px solid rgba(255, 255, 255, 0.11);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 13px;
 }
 
-.field label {
-  display: block;
-  font-size: 11.5px;
-  color: #94a3b8;
-  margin-bottom: 4px;
+.cell {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  height: 38px;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.08);
 }
 
-.field input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid #334155;
-  background: #1e293b;
-  color: #f8fafc;
-  font-size: 13px;
+.cell:last-child {
+  border-bottom: none;
+}
+
+.cell label {
+  width: 66px;
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #8e8e93;
+}
+
+.cell input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: #f5f5f7;
+  font-family: inherit;
+  font-size: 12.5px;
+  text-align: right;
   outline: none;
 }
 
-.field input:focus {
-  border-color: #10b981;
+.cell input::placeholder {
+  color: #636366;
 }
 
-.primary-btn {
+.cta-btn {
   width: 100%;
-  margin-top: 4px;
-  padding: 9px 12px;
+  height: 34px;
   border: none;
   border-radius: 8px;
-  background: #10b981;
-  color: #022c22;
+  background: #fa233b;
+  color: #ffffff;
+  font-family: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.14s ease, opacity 0.12s ease;
 }
 
-.primary-btn:hover {
-  background: #34d399;
+.cta-btn:hover {
+  background: #ff375f;
 }
 
-.status-box {
+.cta-btn:active {
+  opacity: 0.85;
+}
+
+.status-row {
   margin-top: 11px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-size: 12px;
-  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: #8e8e93;
+  line-height: 1.35;
 }
 
-.status-ok {
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(52, 211, 153, 0.4);
-  color: #a7f3d0;
+.status-row[hidden] {
+  display: none !important;
 }
 
-.status-err {
-  background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(248, 113, 113, 0.4);
-  color: #fecaca;
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #30d158;
+}
+
+.status-dot.err {
+  background: #ff453a;
 }

@@ -1,6 +1,7 @@
 """Κεντρική διαχείριση ρυθμίσεων εφαρμογής μέσω μεταβλητών περιβάλλοντος (.env)."""
 
 from pathlib import Path
+from typing import Optional
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -38,7 +39,11 @@ class Settings(BaseSettings):
     review_confidence_threshold: float = Field(default=0.60, alias="REVIEW_CONFIDENCE_THRESHOLD")
     enable_sponsorblock: bool = Field(default=True, alias="ENABLE_SPONSORBLOCK")
     enable_musicbrainz: bool = Field(default=True, alias="ENABLE_MUSICBRAINZ")
-    cookies_file: Path = Field(default=Path("/data/cookies.txt"), alias="COOKIES_FILE")
+
+    # Ρυθμίσεις αυθεντικοποίησης & δικτύου για το yt-dlp
+    cookies_file: Optional[Path] = Field(default=None, alias="COOKIES_FILE")
+    cookies_from_browser: str = Field(default="", alias="COOKIES_FROM_BROWSER")
+    force_ipv4: bool = Field(default=False, alias="FORCE_IPV4")
 
     @property
     def db_path(self) -> Path:
@@ -49,6 +54,13 @@ class Settings(BaseSettings):
     def playlists_dir(self) -> Path:
         """Επιστρέφει τον φάκελο όπου αποθηκεύονται οι λίστες .m3u και .nsp."""
         return self.music_dir / "playlists"
+
+    @property
+    def resolved_cookies_file(self) -> Path:
+        """Επιστρέφει τη διαδρομή του cookies.txt (προεπιλογή: <DATA_DIR>/cookies.txt)."""
+        if self.cookies_file is not None:
+            return self.cookies_file
+        return self.data_dir / "cookies.txt"
 
     def ensure_directories(self) -> None:
         """Δημιουργεί όλους τους απαραίτητους φακέλους αν δεν υπάρχουν."""

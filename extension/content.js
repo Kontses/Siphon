@@ -1,15 +1,29 @@
 // Content Script του Siphon για YouTube (watch & playlist) και YouTube Music
-// Υλοποιεί έγχυση κουμπιού, γρήγορο client-side regex preview και Optimistic 1-Click + Edit Toast.
+// Σχεδίαση Apple HIG με εικονίδιο σιφονιού, γρήγορο preview και Optimistic 1-Click + Frosted Sheet.
 
 (() => {
   const BTN_ID = "siphon-save-button";
   const TOAST_ROOT_ID = "siphon-toast-root";
 
-  const SIPHON_ICON_SVG = `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 3v12"></path>
-      <path d="m7 10 5 5 5-5"></path>
-      <path d="M5 20h14"></path>
+  // Μινιμαλιστικό διάνυσμα σιφονιού με σταγόνα εκροής σε Apple Music Crimson (#FA233B)
+  const SIPHON_BTN_SVG = `
+    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M7.5 13.8V8.8a4.5 4.5 0 0 1 9 0v7.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+      <path d="M16.5 18.4c-.9 1.2-1.3 1.8-1.3 2.4a1.3 1.3 0 0 0 2.6 0c0-.6-.4-1.2-1.3-2.4z" fill="#FA233B"/>
+    </svg>
+  `;
+
+  const SIPHON_BADGE_SVG = `
+    <svg class="siphon-toast-icon" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="siphonToastGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0.45" stop-color="#F5F5F7"/>
+          <stop offset="1" stop-color="#FA233B"/>
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="14" fill="#252529" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+      <path d="M22 36V24a10 10 0 0 1 20 0v19" fill="none" stroke="url(#siphonToastGrad)" stroke-width="5.8" stroke-linecap="round"/>
+      <path d="M42 48.5c-2.2 3-3 4.3-3 5.7a3 3 0 0 0 6 0c0-1.4-.8-2.7-3-5.7z" fill="#FA233B"/>
     </svg>
   `;
 
@@ -25,7 +39,6 @@
     });
   }
 
-  // Γρήγορος client-side καθαρισμός τίτλου για άμεση προεπισκόπηση στο Toast
   function cleanPreviewMetadata() {
     const isYtMusic = location.hostname === "music.youtube.com";
 
@@ -53,7 +66,6 @@
       .replace(/VEVO$/i, "")
       .trim();
 
-    // Αφαίρεση θορύβου τύπου (Official Video), [Lyrics], [4K] κ.λπ.
     rawTitle = rawTitle
       .replace(/[\(\[]\s*(?:official\s*)?(?:music\s*)?(?:hd\s*|4k\s*)?(?:video|audio|lyrics?|lyric\s*video|visualizer|mv)\s*[\)\]]/gi, "")
       .replace(/[\(\[]\s*(?:επίσημο\s*)?(?:βίντεο\s*κλιπ|στίχοι)\s*[\)\]]/gi, "")
@@ -61,14 +73,24 @@
       .replace(/\s{2,}/g, " ")
       .trim();
 
+    const quotedMatch = rawTitle.match(/^([^"«“\-–—|]+?)\s+["«“]([^"»”]+)["»”]/);
+    if (quotedMatch) {
+      return { artist: quotedMatch[1].trim(), title: quotedMatch[2].trim() };
+    }
+
     const separators = [" - ", " – ", " — ", " | ", ": "];
     for (const sep of separators) {
-      const idx = rawTitle.indexOf(sep);
-      if (idx > 0) {
-        const artist = rawTitle.slice(0, idx).trim();
-        const title = rawTitle.slice(idx + sep.length).trim().replace(/^["«“]|["»”]$/g, "");
-        if (artist && title) {
-          return { artist, title };
+      let depth = 0;
+      for (let i = 0; i < rawTitle.length; i++) {
+        const ch = rawTitle[i];
+        if (ch === "(" || ch === "[") depth++;
+        else if ((ch === ")" || ch === "]") && depth > 0) depth--;
+        else if (depth === 0 && rawTitle.startsWith(sep, i)) {
+          const artist = rawTitle.slice(0, i).trim();
+          const title = rawTitle.slice(i + sep.length).trim().replace(/^["«“]|["»”]$/g, "");
+          if (artist && title) {
+            return { artist, title };
+          }
         }
       }
     }
@@ -80,8 +102,13 @@
   }
 
   function getCurrentTargetUrl() {
-    // Σε YouTube Music αν είμαστε σε αναπαραγωγή χωρίς ?v= στο URL, διαβάζουμε το ενεργό video link από το player bar
-    if (location.hostname === "music.youtube.com" && !location.search.includes("v=") && !location.pathname.startsWith("/playlist")) {
+    if (
+      location.hostname === "music.youtube.com" &&
+      !location.search.includes("v=") &&
+      !location.pathname.startsWith("/playlist") &&
+      !location.pathname.startsWith("/browse/MPRE") &&
+      !location.pathname.startsWith("/browse/VL")
+    ) {
       const titleLink = document.querySelector("ytmusic-player-bar a.yt-simple-endpoint[href*='watch?v=']");
       if (titleLink && titleLink.href) {
         return titleLink.href;
@@ -105,15 +132,25 @@
     const toast = document.createElement("div");
     toast.className = `siphon-toast${isError ? " siphon-toast-error" : ""}`;
 
+    const top = document.createElement("div");
+    top.className = "siphon-toast-top";
+    top.innerHTML = SIPHON_BADGE_SVG;
+
+    const body = document.createElement("div");
+    body.className = "siphon-toast-body";
+
     const headerEl = document.createElement("div");
     headerEl.className = "siphon-toast-header";
     headerEl.textContent = header;
-    toast.appendChild(headerEl);
+    body.appendChild(headerEl);
 
     const msgEl = document.createElement("div");
     msgEl.className = "siphon-toast-track";
     msgEl.textContent = message;
-    toast.appendChild(msgEl);
+    body.appendChild(msgEl);
+
+    top.appendChild(body);
+    toast.appendChild(top);
 
     let timerId = null;
     const dismiss = () => {
@@ -125,17 +162,9 @@
       const actions = document.createElement("div");
       actions.className = "siphon-toast-actions";
 
-      const editBtn = document.createElement("button");
-      editBtn.className = "siphon-mini-btn siphon-mini-btn-primary";
-      editBtn.textContent = "Edit";
-      editBtn.addEventListener("click", async () => {
-        dismiss();
-        await openEditModal(job);
-      });
-
       const undoBtn = document.createElement("button");
       undoBtn.className = "siphon-mini-btn";
-      undoBtn.textContent = "Undo";
+      undoBtn.textContent = "Αναίρεση";
       undoBtn.addEventListener("click", async () => {
         dismiss();
         const res = await sendBgMessage({ type: "SIPHON_DELETE_JOB", jobId: job.id });
@@ -144,8 +173,16 @@
         }
       });
 
-      actions.appendChild(editBtn);
+      const editBtn = document.createElement("button");
+      editBtn.className = "siphon-mini-btn siphon-mini-btn-primary";
+      editBtn.textContent = "Επεξεργασία";
+      editBtn.addEventListener("click", async () => {
+        dismiss();
+        await openEditModal(job);
+      });
+
       actions.appendChild(undoBtn);
+      actions.appendChild(editBtn);
       toast.appendChild(actions);
 
       const bar = document.createElement("div");
@@ -158,14 +195,12 @@
   }
 
   async function openEditModal(job) {
-    // 1. Παγώνουμε αμέσως το job στον worker (status = editing) ώστε να μη ξεκινήσει η λήψη όσο γράφει ο χρήστης
     await sendBgMessage({
       type: "SIPHON_PATCH_JOB",
       jobId: job.id,
       payload: { hold: true },
     });
 
-    // 2. Φέρνουμε τις υπάρχουσες .m3u λίστες για το dropdown
     const plResp = await sendBgMessage({ type: "SIPHON_GET_PLAYLISTS" });
     const playlists = (plResp.ok && plResp.data && plResp.data.playlists) || [];
     const initialPlaylist = job.playlist_name || plResp.lastPlaylist || "";
@@ -181,33 +216,33 @@
     const modal = document.createElement("div");
     modal.className = "siphon-modal";
     modal.innerHTML = `
-      <h3>Επεξεργασία Metadata — Siphon</h3>
+      <h3>Επεξεργασία Κομματιού</h3>
       <div class="siphon-field">
-        <label>Καλλιτέχνης (Artist)</label>
+        <label>Καλλιτέχνης</label>
         <input type="text" id="siphon-inp-artist" />
       </div>
       <div class="siphon-field">
-        <label>Τίτλος Κομματιού (Title)</label>
+        <label>Τίτλος</label>
         <input type="text" id="siphon-inp-title" />
       </div>
       <div class="siphon-field">
-        <label>Άλμπουμ (προαιρετικό — κενό για αυτόματο / Singles)</label>
-        <input type="text" id="siphon-inp-album" placeholder="Singles ή αυτόματο από MusicBrainz" />
+        <label>Άλμπουμ</label>
+        <input type="text" id="siphon-inp-album" placeholder="Αυτόματο / Singles" />
       </div>
       <div class="siphon-field">
-        <label>Προσθήκη σε Λίστα (.m3u)</label>
+        <label>Λίστα (.m3u)</label>
         <select id="siphon-sel-playlist">
-          <option value="">— Χωρίς λίστα —</option>
-          <option value="__NEW__">+ Δημιουργία νέας λίστας...</option>
+          <option value="">Χωρίς λίστα</option>
+          <option value="__NEW__">+ Νέα λίστα...</option>
         </select>
       </div>
       <div class="siphon-field" id="siphon-new-pl-wrap" style="display:none;">
         <label>Όνομα Νέας Λίστας</label>
-        <input type="text" id="siphon-inp-new-pl" placeholder="π.χ. Gym, Chill, Greek Rock" />
+        <input type="text" id="siphon-inp-new-pl" placeholder="π.χ. Chill, Gym" />
       </div>
       <div class="siphon-modal-footer">
-        <button type="button" class="siphon-mini-btn" id="siphon-modal-cancel">Ακύρωση Λήψης</button>
-        <button type="button" class="siphon-mini-btn siphon-mini-btn-primary" id="siphon-modal-save">Αποθήκευση & Λήψη</button>
+        <button type="button" class="siphon-mini-btn" id="siphon-modal-cancel">Ακύρωση</button>
+        <button type="button" class="siphon-mini-btn siphon-mini-btn-primary" id="siphon-modal-save">Αποθήκευση</button>
       </div>
     `;
 
@@ -225,7 +260,6 @@
     titleInp.value = initTitle;
     albumInp.value = initAlbum;
 
-    // Γέμισμα dropdown υπαρχουσών λιστών
     const allNames = new Set(playlists);
     if (initialPlaylist) allNames.add(initialPlaylist);
     for (const name of allNames) {
@@ -241,7 +275,6 @@
       if (plSelect.value === "__NEW__") newPlInp.focus();
     });
 
-    // Αποτροπή ενεργοποίησης συντομεύσεων του YouTube (π.χ. space/k/m) όσο πληκτρολογούμε στο modal
     modal.addEventListener("keydown", (e) => e.stopPropagation());
 
     modal.querySelector("#siphon-modal-cancel").addEventListener("click", async () => {
@@ -274,12 +307,12 @@
       backdrop.remove();
       if (res.ok) {
         showToast({
-          header: "Siphon • Στην ουρά",
+          header: "Προστέθηκε στη Βιβλιοθήκη",
           message: `${artistInp.value.trim()} — ${titleInp.value.trim()}`,
         });
       } else {
         showToast({
-          header: "Σφάλμα Siphon",
+          header: "Σφάλμα",
           message: res.error || "Αποτυχία ενημέρωσης metadata.",
           isError: true,
         });
@@ -296,13 +329,11 @@
     btn.classList.add("siphon-loading");
     const labelSpan = btn.querySelector(".siphon-btn-label");
     const originalText = labelSpan.textContent;
-    labelSpan.textContent = "Αποστολή...";
+    labelSpan.textContent = "Προσθήκη...";
 
     const res = await sendBgMessage({
       type: "SIPHON_INGEST",
-      payload: {
-        url: targetUrl,
-      },
+      payload: { url: targetUrl },
     });
 
     btn.classList.remove("siphon-loading");
@@ -311,35 +342,33 @@
       labelSpan.textContent = originalText;
       showToast({
         header: "Σφάλμα Siphon",
-        message: res.error || "Αποτυχία αποστολής στο backend.",
+        message: res.error || "Αδυναμία σύνδεσης με τον server.",
         isError: true,
       });
       return;
     }
 
     const { queued_count, skipped_duplicates, jobs } = res.data;
-    btn.classList.add("siphon-saved");
-    labelSpan.textContent = "Αποθηκεύτηκε ✓";
+    labelSpan.textContent = "Στη Βιβλιοθήκη ✓";
     setTimeout(() => {
-      btn.classList.remove("siphon-saved");
       labelSpan.textContent = originalText;
-    }, 3200);
+    }, 3000);
 
     if (queued_count === 0 && skipped_duplicates > 0) {
       showToast({
-        header: "Siphon • Ήδη στη βιβλιοθήκη",
+        header: "Ήδη στη Βιβλιοθήκη",
         message: isPlaylistPage
-          ? `Όλα τα κομμάτια (${skipped_duplicates}) υπάρχουν ήδη!`
+          ? `Όλα τα κομμάτια (${skipped_duplicates}) υπάρχουν ήδη.`
           : `${preview.artist} — ${preview.title}`,
       });
       return;
     }
 
     if (isPlaylistPage || queued_count > 1) {
-      const dupNote = skipped_duplicates > 0 ? ` (${skipped_duplicates} διπλότυπα παραλείφθηκαν)` : "";
+      const dupNote = skipped_duplicates > 0 ? ` (${skipped_duplicates} υπάρχουν ήδη)` : "";
       showToast({
-        header: "Siphon • Λίστα στην ουρά",
-        message: `Προστέθηκαν ${queued_count} κομμάτια για λήψη${dupNote}.`,
+        header: "Λίστα στην Ουρά",
+        message: `${queued_count} κομμάτια προστέθηκαν${dupNote}.`,
       });
       return;
     }
@@ -349,7 +378,7 @@
     const shownTitle = (createdJob && createdJob.detected_title) || preview.title;
 
     showToast({
-      header: "Siphon • Αυτόματη Λήψη σε 5s",
+      header: "Προστέθηκε στη Βιβλιοθήκη",
       message: `${shownArtist} — ${shownTitle}`,
       job: createdJob,
     });
@@ -359,9 +388,12 @@
     const host = location.hostname;
     const path = location.pathname;
 
-    // 1. YouTube Music
     if (host === "music.youtube.com") {
-      if (path.startsWith("/playlist")) {
+      if (
+        path.startsWith("/playlist") ||
+        path.startsWith("/browse/MPRE") ||
+        path.startsWith("/browse/VL")
+      ) {
         const plActions =
           document.querySelector("ytmusic-responsive-header-renderer #buttons") ||
           document.querySelector("ytmusic-detail-header-renderer #buttons");
@@ -372,7 +404,6 @@
       return null;
     }
 
-    // 2. Κανονικό YouTube — Σελίδα Playlist (/playlist?list=...)
     if (path === "/playlist") {
       const plContainer =
         document.querySelector("yt-page-header-view-model yt-flexible-actions-view-model") ||
@@ -382,7 +413,6 @@
       return null;
     }
 
-    // 3. Κανονικό YouTube — Σελίδα Βίντεο (/watch?v=...)
     if (path === "/watch") {
       const watchActions =
         document.querySelector("ytd-watch-metadata #actions #top-level-buttons-computed") ||
@@ -403,14 +433,14 @@
       return;
     }
 
-    const desiredLabel = target.isPlaylist ? "Save Playlist" : "Save to Library";
+    const desiredLabel = target.isPlaylist ? "Siphon Playlist" : "Siphon";
 
     if (existing) {
       if (existing.parentElement !== target.container) {
         target.container.appendChild(existing);
       }
       const lbl = existing.querySelector(".siphon-btn-label");
-      if (lbl && !existing.classList.contains("siphon-saved") && !existing.classList.contains("siphon-loading")) {
+      if (lbl && !existing.classList.contains("siphon-loading") && !lbl.textContent.includes("✓")) {
         lbl.textContent = desiredLabel;
       }
       existing.dataset.isPlaylist = target.isPlaylist ? "1" : "0";
@@ -421,9 +451,9 @@
     btn.id = BTN_ID;
     btn.type = "button";
     btn.className = "siphon-btn";
-    btn.title = "Αποθήκευση στο Navidrome μέσω Siphon";
+    btn.title = "Προσθήκη στη Βιβλιοθήκη μέσω Siphon";
     btn.dataset.isPlaylist = target.isPlaylist ? "1" : "0";
-    btn.innerHTML = `${SIPHON_ICON_SVG}<span class="siphon-btn-label">${desiredLabel}</span>`;
+    btn.innerHTML = `${SIPHON_BTN_SVG}<span class="siphon-btn-label">${desiredLabel}</span>`;
 
     btn.addEventListener("click", (e) => {
       e.preventDefault();
@@ -434,7 +464,6 @@
     target.container.appendChild(btn);
   }
 
-  // Παρακολούθηση SPA πλοήγησης του YouTube & δυναμικής φόρτωσης του DOM
   let debounceTimer = null;
   const scheduleInject = () => {
     if (debounceTimer) clearTimeout(debounceTimer);

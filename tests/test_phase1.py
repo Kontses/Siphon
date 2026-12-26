@@ -87,6 +87,19 @@ def test_tiered_metadata_cleaning_english_and_greek() -> None:
     assert m3.artist == "Moderat"
     assert m3.title == "Bad Kingdom (DJ Koze Remix)"
 
+    # Μοτίβο δισκογραφικής Artist "Track" - (Album) & παύλα εντός παρένθεσης (Radio Edit - feat. ...)
+    m4 = parse_title_and_channel('Moderat "Eating Hooks" - (III)', "Monkeytown Records")
+    assert m4.artist == "Moderat"
+    assert m4.title == "Eating Hooks"
+    assert m4.album == "III"
+
+    m5 = parse_title_and_channel(
+        "Get Lucky (Radio Edit - feat. Pharrell Williams and Nile Rodgers)",
+        "Daft Punk - Topic",
+    )
+    assert m5.album_artist == "Daft Punk"
+    assert m5.title == "Get Lucky (Radio Edit)"
+
     # Priority 2 (yt-dlp structured) & Priority 1 (User override)
     info = {
         "title": "Some Messy Title",

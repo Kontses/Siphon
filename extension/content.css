@@ -1,55 +1,47 @@
-/* Στυλ του Siphon για το κουμπί στο YouTube/YT Music, το Optimistic Toast και το Edit Modal */
+/* Apple HIG / Native YouTube Στυλ για το κουμπί Siphon, το Frosted Notification Toast & το Sheet Modal */
 
 .siphon-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   height: 36px;
   padding: 0 14px;
   margin-left: 8px;
   border-radius: 18px;
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  background: rgba(16, 185, 129, 0.14);
-  color: #ecfdf5;
-  font-family: "Roboto", "YouTube Sans", Arial, sans-serif;
+  border: none;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f1f1f1;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Roboto", sans-serif;
   font-size: 13.5px;
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+  transition: background 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
   user-select: none;
   white-space: nowrap;
-  z-index: 5;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Προσαρμογή σε light theme του YouTube αν ο χρήστης δεν έχει dark mode */
 html:not([dark]) .siphon-btn {
-  background: #ecfdf5;
-  border-color: #10b981;
-  color: #065f46;
+  background: rgba(0, 0, 0, 0.055);
+  color: #0f0f0f;
 }
 
 .siphon-btn:hover {
-  background: rgba(16, 185, 129, 0.28);
-  border-color: #10b981;
+  background: rgba(255, 255, 255, 0.18);
 }
 
 html:not([dark]) .siphon-btn:hover {
-  background: #d1fae5;
+  background: rgba(0, 0, 0, 0.1);
 }
 
 .siphon-btn:active {
-  transform: scale(0.97);
+  transform: scale(0.975);
 }
 
 .siphon-btn.siphon-loading {
-  opacity: 0.72;
+  opacity: 0.65;
   pointer-events: none;
-}
-
-.siphon-btn.siphon-saved {
-  background: rgba(16, 185, 129, 0.32);
-  border-color: #34d399;
 }
 
 .siphon-btn svg {
@@ -58,182 +50,203 @@ html:not([dark]) .siphon-btn:hover {
   flex-shrink: 0;
 }
 
-/* Κοντέινερ μη-δεσμευτικού Toast κάτω δεξιά */
+/* Κοντέινερ macOS Notification Toast (κάτω δεξιά) */
 #siphon-toast-root {
   position: fixed;
-  right: 22px;
-  bottom: 22px;
+  right: 20px;
+  bottom: 20px;
   z-index: 2147483646;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  font-family: "Inter", "Roboto", system-ui, -apple-system, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 .siphon-toast {
-  width: 350px;
-  background: rgba(17, 24, 39, 0.96);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(52, 211, 153, 0.35);
-  border-radius: 12px;
-  padding: 13px 15px 15px;
-  color: #f9fafb;
-  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.5);
+  width: 348px;
+  background: rgba(28, 28, 32, 0.88);
+  backdrop-filter: saturate(180%) blur(28px);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  border: 0.5px solid rgba(255, 255, 255, 0.15);
+  border-radius: 14px;
+  padding: 13px 14px 14px;
+  color: #f5f5f7;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
   position: relative;
   overflow: hidden;
-  animation: siphonSlideIn 0.2s ease-out;
+  animation: siphonToastIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .siphon-toast.siphon-toast-error {
-  border-color: rgba(248, 113, 113, 0.55);
+  border-color: rgba(255, 69, 58, 0.45);
 }
 
-@keyframes siphonSlideIn {
+@keyframes siphonToastIn {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(10px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
-.siphon-toast-header {
+.siphon-toast-top {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.siphon-toast-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+
+.siphon-toast-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.siphon-toast-header {
   font-size: 11.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #34d399;
-  margin-bottom: 5px;
+  font-weight: 500;
+  color: #8e8e93;
+  margin-bottom: 2px;
 }
 
 .siphon-toast-error .siphon-toast-header {
-  color: #f87171;
+  color: #ff453a;
 }
 
 .siphon-toast-track {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
-  color: #f3f4f6;
+  color: #f5f5f7;
   line-height: 1.35;
-  margin-bottom: 10px;
   word-break: break-word;
 }
 
 .siphon-toast-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 10px;
 }
 
 .siphon-mini-btn {
-  padding: 5px 11px;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.08);
-  color: #f9fafb;
+  color: #f5f5f7;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.12s ease;
 }
 
 .siphon-mini-btn:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.15);
 }
 
 .siphon-mini-btn-primary {
-  background: #10b981;
-  border-color: #10b981;
-  color: #052e16;
-  font-weight: 600;
+  background: #fa233b;
+  border-color: transparent;
+  color: #ffffff;
 }
 
 .siphon-mini-btn-primary:hover {
-  background: #34d399;
+  background: #ff375f;
 }
 
 .siphon-progress-bar {
   position: absolute;
   left: 0;
   bottom: 0;
-  height: 3px;
-  background: linear-gradient(90deg, #10b981, #34d399);
+  height: 2px;
+  background: #fa233b;
   width: 100%;
   transform-origin: left center;
   animation: siphonCountdown 5s linear forwards;
 }
 
 @keyframes siphonCountdown {
-  from {
-    transform: scaleX(1);
-  }
-  to {
-    transform: scaleX(0);
-  }
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
 
-/* Inline Edit Modal για παράκαμψη Καλλιτέχνη, Τίτλου, Άλμπουμ & Λίστας */
+/* macOS Frosted Sheet Modal για Επεξεργασία Metadata */
 .siphon-modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 2147483647;
-  background: rgba(0, 0, 0, 0.62);
+  background: rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: "Inter", "Roboto", system-ui, -apple-system, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 .siphon-modal {
   width: 400px;
   max-width: calc(100vw - 32px);
-  background: #111827;
-  border: 1px solid rgba(52, 211, 153, 0.35);
+  background: rgba(30, 30, 34, 0.92);
+  backdrop-filter: saturate(180%) blur(32px);
+  -webkit-backdrop-filter: saturate(180%) blur(32px);
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
   border-radius: 14px;
   padding: 20px;
-  color: #f9fafb;
-  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
+  color: #f5f5f7;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
 }
 
 .siphon-modal h3 {
-  margin: 0 0 14px;
-  font-size: 16px;
+  margin: 0 0 15px;
+  font-size: 15.5px;
   font-weight: 600;
-  color: #ecfdf5;
+  letter-spacing: -0.015em;
+  color: #f5f5f7;
 }
 
 .siphon-field {
-  margin-bottom: 12px;
+  margin-bottom: 11px;
 }
 
 .siphon-field label {
   display: block;
-  font-size: 12px;
-  color: #9ca3af;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #8e8e93;
   margin-bottom: 4px;
 }
 
 .siphon-field input,
 .siphon-field select {
   width: 100%;
+  height: 33px;
   box-sizing: border-box;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid #374151;
-  background: #1f2937;
-  color: #f9fafb;
-  font-size: 13.5px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #26262b;
+  color: #f5f5f7;
+  font-family: inherit;
+  font-size: 13px;
   outline: none;
 }
 
 .siphon-field input:focus,
 .siphon-field select:focus {
-  border-color: #10b981;
+  border-color: rgba(250, 35, 59, 0.7);
 }
 
 .siphon-modal-footer {
@@ -241,4 +254,6 @@ html:not([dark]) .siphon-btn:hover {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
+  padding-top: 13px;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.08);
 }

@@ -31,7 +31,7 @@ async def test_dashboard_playlists_and_manual_scan_endpoints(
         r_ui = client.get("/")
         assert r_ui.status_code == 200
         assert "Siphon" in r_ui.text
-        assert "Self-Hosted Music Ingestor" in r_ui.text
+        assert "Βιβλιοθήκη" in r_ui.text
 
         # 2. Κατά την εκκίνηση δημιουργήθηκε αυτόματα η έξυπνη λίστα .nsp
         nsp_file = settings.music_dir / "playlists" / "Recently Ingested.nsp"
@@ -45,3 +45,18 @@ async def test_dashboard_playlists_and_manual_scan_endpoints(
         r_scan = client.post("/api/navidrome/scan", headers=headers)
         assert r_scan.status_code == 200
         assert r_scan.json() == {"triggered": False}
+
+        # 4. Έλεγχος /api/cookies/status, POST /api/cookies & DELETE /api/cookies
+        r_ck0 = client.get("/api/cookies/status", headers=headers)
+        assert r_ck0.status_code == 200
+        assert r_ck0.json()["configured"] is False
+
+        sample_cookie = ".youtube.com\tTRUE\t/\tTRUE\t2147483647\tPREF\tf4=4000000"
+        r_ck_up = client.post("/api/cookies", headers=headers, json={"content": sample_cookie})
+        assert r_ck_up.status_code == 200
+        assert r_ck_up.json()["configured"] is True
+        assert r_ck_up.json()["youtube_cookies_count"] == 1
+
+        r_ck_del = client.delete("/api/cookies", headers=headers)
+        assert r_ck_del.status_code == 200
+        assert r_ck_del.json()["configured"] is False

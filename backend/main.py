@@ -1,4 +1,4 @@
-"""Κεντρική εφαρμογή FastAPI του Siphon: Endpoints /api/*, CORS, X-API-Key & Lifecycle."""
+"""Κεντρική εφαρμογή FastAPI του Siphon: Endpoints /api/*, CORS, X-API-Key, Cookies & Lifecycle."""
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -15,6 +15,8 @@ from backend.auth import verify_api_key
 from backend.config import settings
 from backend.database import Database, utc_now_iso
 from backend.models import (
+    CookiesStatusResponse,
+    CookiesUploadRequest,
     HealthResponse,
     IngestRequest,
     IngestResponse,
@@ -24,6 +26,7 @@ from backend.models import (
     ParsedMetadata,
 )
 from backend.resolvers import get_resolver_for_url
+from backend.services.downloader import find_ffmpeg_dir
 from backend.services.metadata import extract_primary_artist
 from backend.services.musicbrainz import MusicBrainzEnricher
 from backend.services.navidrome import NavidromeScanner
@@ -41,6 +44,28 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+
+def _inspect_cookies_status() -> CookiesStatusResponse:
+    """Ελέγχει αν υπάρχει έγκυρο cookies.txt ή ρύθμιση cookies_from_browser."""
+    cfile = settings.resolved_cookies_file
+    yt_count = 0
+    has_file = False
+    if cfile.exists() and cfile.stat().st_size > 0:
+        has_file = True
+        try:
+            for line in cfile.read_text(encoding="utf-8", errors="ignore").splitlines():
+                stripped = line.strip()
+                if stripped and not stripped.startswith("#") and "youtube.com" in stripped:
+                    yt_count += 1
+        except Exception:
+            pass
+    browser_cfg = settings.cookies_from_browser.strip()
+    return CookiesStatusResponse(
+        configured=has_file or bool(browser_cfg),
+        youtube_cookies_count=yt_count,
+        cookies_from_browser=browser_cfg,
+    )
 
 
 def create_app(
@@ -86,7 +111,7 @@ def create_app(
     app = FastAPI(
         title="Siphon",
         description="Self-hosted υπηρεσία λήψης, καθαρισμού metadata και οργάνωσης μουσικής για το Navidrome.",
-        version="1.0.0",
+        version="1.1.0",
         lifespan=lifespan,
     )
 
@@ -114,16 +139,65 @@ def create_app(
 
     @app.get("/api/health", response_model=HealthResponse, dependencies=[Depends(verify_api_key)])
     async def get_health() -> HealthResponse:
-        """Επιστρέφει την κατάσταση του Siphon, την έκδοση yt-dlp και σύνοψη ουράς."""
+        """Επιστρέφει την κατάσταση του Siphon, την έκδοση yt-dlp, το ffmpeg και τα cookies."""
         pending = await db.count_jobs_by_status("pending")
         needs_review = await db.count_jobs_by_status("needs_review")
+        c_status = await asyncio.to_thread(_inspect_cookies_status)
         return HealthResponse(
             status="ok",
             yt_dlp_version=yt_dlp.version.__version__,
             worker_running=worker.is_running,
             pending_jobs=pending,
             needs_review_jobs=needs_review,
+            ffmpeg_available=find_ffmpeg_dir() is not None,
+            cookies_configured=c_status.configured,
         )
+
+    @app.get(
+        "/api/cookies/status",
+        response_model=CookiesStatusResponse,
+        dependencies=[Depends(verify_api_key)],
+    )
+    async def get_cookies_status() -> CookiesStatusResponse:
+        """Επιστρέφει πληροφορίες για το αν έχουν ρυθμιστεί YouTube cookies."""
+        return await asyncio.to_thread(_inspect_cookies_status)
+
+    @app.post(
+        "/api/cookies",
+        response_model=CookiesStatusResponse,
+        dependencies=[Depends(verify_api_key)],
+    )
+    async def upload_cookies(payload: CookiesUploadRequest) -> CookiesStatusResponse:
+        """Αποθηκεύει αρχείο cookies.txt (Netscape format) απευθείας από το Web UI."""
+        raw = payload.content.replace("\r\n", "\n").strip()
+        lines = [ln for ln in raw.splitlines() if ln.strip() and not ln.strip().startswith("#")]
+        valid_tab_lines = [ln for ln in lines if len(ln.split("\t")) >= 7]
+        if not valid_tab_lines:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Το περιεχόμενο δεν είναι έγκυρο αρχείο Netscape cookies.txt (λείπουν οι στήλες με tab).",
+            )
+
+        if not raw.startswith("# Netscape HTTP Cookie File"):
+            raw = "# Netscape HTTP Cookie File\n" + raw
+
+        cfile = settings.resolved_cookies_file
+        cfile.parent.mkdir(parents=True, exist_ok=True)
+        await asyncio.to_thread(cfile.write_text, raw + "\n", "utf-8")
+        logger.info("Αποθηκεύτηκε νέο cookies.txt (%d εγγραφές).", len(valid_tab_lines))
+        return await asyncio.to_thread(_inspect_cookies_status)
+
+    @app.delete(
+        "/api/cookies",
+        response_model=CookiesStatusResponse,
+        dependencies=[Depends(verify_api_key)],
+    )
+    async def delete_cookies() -> CookiesStatusResponse:
+        """Διαγράφει το αποθηκευμένο cookies.txt."""
+        cfile = settings.resolved_cookies_file
+        if cfile.exists():
+            await asyncio.to_thread(cfile.unlink)
+        return await asyncio.to_thread(_inspect_cookies_status)
 
     @app.get("/api/playlists", dependencies=[Depends(verify_api_key)])
     async def get_playlists() -> dict[str, list[str]]:

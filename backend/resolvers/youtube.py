@@ -3,14 +3,17 @@
 import asyncio
 import logging
 import re
+import shutil
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
+import uuid
 import httpx
 import yt_dlp
 
 from backend.config import settings
 from backend.models import TrackJob
 from backend.resolvers.base import BaseResolver
+from backend.services.downloader import build_common_ydl_opts
 from backend.services.metadata import parse_title_and_channel
 
 logger = logging.getLogger(__name__)
@@ -58,6 +61,11 @@ def extract_youtube_ids(url: str) -> tuple[Optional[str], Optional[str], bool]:
         parts = path.strip("/").split("/")
         if len(parts) >= 2 and VIDEO_ID_RE.match(parts[1]):
             video_id = parts[1]
+    elif path.startswith("/browse/"):
+        parts = path.strip("/").split("/")
+        if len(parts) >= 2 and parts[1].startswith(("MPRE", "VL", "MPSP")):
+            playlist_id = parts[1]
+            return None, playlist_id, True
 
     is_playlist_page = path == "/playlist" and bool(playlist_id)
     return video_id, playlist_id, is_playlist_page
@@ -81,7 +89,6 @@ class YouTubeResolver(BaseResolver):
         """Επιλύει single video (αστραπιαία) ή playlist (μέσω yt-dlp extract_flat)."""
         video_id, playlist_id, is_playlist_page = extract_youtube_ids(url)
 
-        # Περίπτωση 1: Σελίδα playlist (/playlist?list=...) ή ρητή επιλογή επέκτασης κανονικής λίστας
         should_expand_playlist = is_playlist_page or (
             allow_playlist and bool(playlist_id) and not is_auto_mix_list(playlist_id or "")
         )
@@ -92,7 +99,6 @@ class YouTubeResolver(BaseResolver):
             else:
                 return await self._resolve_playlist(playlist_id)
 
-        # Περίπτωση 2: Μεμονωμένο κομμάτι (/watch?v=... ακόμα κι αν έχει &list=RD...)
         if video_id:
             canonical_url = f"https://www.youtube.com/watch?v={video_id}"
             artist, title = await self._fetch_quick_oembed_preview(canonical_url)
@@ -129,25 +135,35 @@ class YouTubeResolver(BaseResolver):
         return None, None
 
     async def _resolve_playlist(self, playlist_id: str) -> list[TrackJob]:
-        """Αναπτύσσει μια λίστα YouTube σε επιμέρους TrackJobs με extract_flat για μέγιστη ταχύτητα."""
-        playlist_url = f"https://www.youtube.com/playlist?list={playlist_id}"
+        """Αναπτύσσει μια λίστα ή άλμπουμ YouTube/YT Music σε επιμέρους TrackJobs με extract_flat."""
+        if playlist_id.startswith(("MPRE", "VL", "MPSP")):
+            playlist_url = f"https://music.youtube.com/browse/{playlist_id}"
+        else:
+            playlist_url = f"https://www.youtube.com/playlist?list={playlist_id}"
 
         def _extract() -> dict[str, Any]:
-            ydl_opts: dict[str, Any] = {
-                "extract_flat": "in_playlist",
-                "quiet": True,
-                "no_warnings": True,
-                "ignoreerrors": True,
-            }
-            if settings.cookies_file.exists():
-                ydl_opts["cookiefile"] = str(settings.cookies_file)
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(playlist_url, download=False)
-                return info or {}
+            pl_work_dir = settings.temp_dir / f"pl_{uuid.uuid4().hex[:8]}"
+            try:
+                ydl_opts = build_common_ydl_opts(work_dir=pl_work_dir)
+                ydl_opts.update(
+                    {
+                        "extract_flat": "in_playlist",
+                        "ignoreerrors": True,
+                    }
+                )
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    info = ydl.extract_info(playlist_url, download=False)
+                    return info or {}
+            finally:
+                if pl_work_dir.exists():
+                    shutil.rmtree(pl_work_dir, ignore_errors=True)
 
         info = await asyncio.to_thread(_extract)
         entries = info.get("entries") or []
-        playlist_title = (info.get("title") or "").strip() or None
+        raw_pl_title = (info.get("title") or "").strip()
+        if raw_pl_title.lower().startswith("album - "):
+            raw_pl_title = raw_pl_title[8:].strip()
+        playlist_title = raw_pl_title or None
 
         jobs: list[TrackJob] = []
         seen_ids: set[str] = set()
@@ -157,7 +173,6 @@ class YouTubeResolver(BaseResolver):
                 continue
             vid = entry.get("id")
             raw_title = (entry.get("title") or "").strip()
-            # Παράβλεψη διαγραμμένων ή ιδιωτικών βίντεο της λίστας
             if not vid or not VIDEO_ID_RE.match(str(vid)):
                 continue
             if raw_title in {"[Deleted video]", "[Private video]"}:

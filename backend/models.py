@@ -102,6 +102,20 @@ class JobPatchRequest(BaseModel):
     )
 
 
+class CookiesUploadRequest(BaseModel):
+    """Σώμα αιτήματος POST /api/cookies για αποθήκευση Netscape cookies.txt."""
+
+    content: str = Field(..., min_length=10, description="Περιεχόμενο αρχείου cookies.txt (Netscape format)")
+
+
+class CookiesStatusResponse(BaseModel):
+    """Κατάσταση ρύθμισης YouTube cookies."""
+
+    configured: bool
+    youtube_cookies_count: int = 0
+    cookies_from_browser: str = ""
+
+
 class HealthResponse(BaseModel):
     """Απάντηση του GET /api/health."""
 
@@ -110,3 +124,5 @@ class HealthResponse(BaseModel):
     worker_running: bool
     pending_jobs: int
     needs_review_jobs: int
+    ffmpeg_available: bool = True
+    cookies_configured: bool = False

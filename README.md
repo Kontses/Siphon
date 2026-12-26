@@ -39,9 +39,9 @@
    docker compose up -d --build
    ```
 
-5. Άνοιξε στον browser το Dashboard του Siphon:
-   - Τοπικά: `http://localhost:8000`
-   - Μέσω Tailscale: `http://100.89.209.78:8000`
+5. Άνοιξε στον browser το Dashboard του Siphon (τρέχει στο μη-συγκρουόμενο port **`27453`**):
+   - Τοπικά: `http://localhost:27453`
+   - Μέσω Tailscale: `http://100.89.209.78:27453`
 
 ---
 
@@ -54,11 +54,11 @@
 2. Ενεργοποίησε πάνω δεξιά το **Developer mode** (*Λειτουργία προγραμματιστή*).
 3. Πάτησε **Load unpacked** (*Φόρτωση αποσυμπιεσμένης*) και επίλεξε τον φάκελο **`extension`** μέσα από το project `Siphon`.
 4. Κάνε κλικ στο εικονίδιο του **Siphon** στη γραμμή εργαλείων:
-   - Βάλε το **Backend URL** (π.χ. `http://100.89.209.78:8000`).
+   - Βάλε το **Server URL** (π.χ. `http://100.89.209.78:27453`).
    - Βάλε το **`API_KEY`** που όρισες στο `.env`.
-   - Πάτησε **Αποθήκευση & Δοκιμή Σύνδεσης**.
+   - Πάτησε **Αποθήκευση**.
 
-Πλέον, σε κάθε βίντεο ή λίστα στο `youtube.com` και `music.youtube.com`, εμφανίζεται το κουμπί **Save to Library**!
+Πλέον, σε κάθε βίντεο ή λίστα στο `youtube.com` και `music.youtube.com`, εμφανίζεται το κουμπί **Siphon**!
 
 ---
 
@@ -69,10 +69,28 @@
 3. Θα βρεις τόσο τις `.m3u` λίστες σου όσο και την αυτόματη έξυπνη λίστα **`Siphon — Recently Added`**.
 4. Άνοιξε τη λίστα και πάτα το εικονίδιο **Download** για να αποθηκεύονται τα κομμάτια τοπικά στη συσκευή σου!
 
-> **Tip για προσθήκη από iPhone:** Μπορείς ανά πάσα στιγμή να ανοίξεις το `http://100.89.209.78:8000` από τον Safari στο iPhone και να κάνεις επικόλληση οποιοδήποτε YouTube link!
+> **Tip για προσθήκη από iPhone:** Μπορείς ανά πάσα στιγμή να ανοίξεις το `http://100.89.209.78:27453` από τον Safari στο iPhone και να κάνεις επικόλληση οποιοδήποτε YouTube link!
 
 ---
 
-## 4. Προαιρετικό: `cookies.txt` (για Age-Restricted κομμάτια)
+## 4. Αντιμετώπιση YouTube Bot-Check (`Sign in to confirm you’re not a bot`)
 
-Αν κάποιο βίντεο απαιτεί σύνδεση ηλικίας ή το YouTube εμφανίσει rate-limit, εξήγαγε ένα `cookies.txt` (Netscape format) και τοποθέτησέ το στον φάκελο δεδομένων του Siphon (`G:/Epektasi_Xeriou/siphon/data/cookies.txt`). Το Siphon το εντοπίζει και το χρησιμοποιεί αυτόματα.
+Το Siphon χρησιμοποιεί ήδη `yt-dlp[default,curl-cffi]` με **Deno + Node.js EJS runtimes** για την επίλυση των YouTube JS challenges.  
+Ωστόσο, αν ο server σου τρέχει πίσω από VPN, datacenter IP ή IPv6 μπλοκ που το YouTube μαρκάρει ως bot:
+
+1. Άνοιξε ένα **Incognito / Ιδιωτικό παράθυρο** στον browser σου, συνδέσου στο YouTube και εξήγαγε το `cookies.txt` (π.χ. με την επέκταση *Get cookies.txt LOCALLY*) και έπειτα κλείσε αμέσως το Incognito παράθυρο (ώστε να μην γίνουν rotate τα cookies).
+2. Πήγαινε στο **Siphon Web Dashboard** (`http://localhost:27453` ή `http://100.89.209.78:27453`), πάτα στην αριστερή στήλη το **`YouTube Cookies`** και ανέβασε ή επικόλλησε το `cookies.txt` με 1 κλικ!
+3. Εναλλακτικά, δοκίμασε `FORCE_IPV4=true` στο `.env` αν ο πάροχός σου δίνει IPv6 που περιορίζεται από το YouTube.
+
+---
+
+## 5. Τοπική Εκτέλεση χωρίς Docker (Windows / Linux)
+
+Αν θέλεις να τρέξεις το Siphon απευθείας στον υπολογιστή σου (απαιτείται Python 3.11+, `ffmpeg` και `node` ή `deno`):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+copy .env.example .env
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 0.0.0.0 --port 27453
+```

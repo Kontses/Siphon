@@ -6,7 +6,7 @@ async function getSettings() {
   return new Promise((resolve) => {
     chrome.storage.sync.get(
       {
-        backendUrl: "http://100.89.209.78:8000",
+        backendUrl: "http://100.89.209.78:27453",
         apiKey: "",
         defaultPlaylist: "",
         lastPlaylist: "",

@@ -1,17 +1,88 @@
-"""Λήψη ήχου .m4a (AAC) μέσω yt-dlp, SponsorBlock trimming, 1:1 thumbnail crop (ffmpeg) & ReplayGain."""
+"""Λήψη ήχου .m4a (AAC) μέσω yt-dlp, EJS JS runtimes, SponsorBlock trimming, 1:1 thumbnail crop & ReplayGain."""
 
 import asyncio
+from dataclasses import dataclass
 import logging
+import os
+from pathlib import Path
 import shutil
 import subprocess
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Optional
 import yt_dlp
 
 from backend.config import settings
 
 logger = logging.getLogger(__name__)
+
+
+def find_ffmpeg_dir() -> Optional[Path]:
+    """Εντοπίζει τον φάκελο του ffmpeg/ffprobe στο PATH ή στα WinGet packages των Windows."""
+    sys_ffmpeg = shutil.which("ffmpeg")
+    if sys_ffmpeg:
+        return Path(sys_ffmpeg).resolve().parent
+
+    # Αυτόματος εντοπισμός στα Windows αν εγκαταστάθηκε μόλις μέσω winget χωρίς restart του shell
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        base = Path(local_app_data) / "Microsoft" / "WinGet"
+        links_exe = base / "Links" / "ffmpeg.exe"
+        if links_exe.exists():
+            return links_exe.parent
+        packages_dir = base / "Packages"
+        if packages_dir.exists():
+            matches = list(packages_dir.glob("Gyan.FFmpeg*/**/bin/ffmpeg.exe"))
+            if matches:
+                return matches[0].parent
+
+    return None
+
+
+def find_ffmpeg_executable() -> Optional[str]:
+    """Επιστρέφει το πλήρες μονοπάτι του εκτελέσιμου ffmpeg αν υπάρχει."""
+    ff_dir = find_ffmpeg_dir()
+    if not ff_dir:
+        return None
+    for name in ("ffmpeg.exe", "ffmpeg"):
+        candidate = ff_dir / name
+        if candidate.exists():
+            return str(candidate)
+    return shutil.which("ffmpeg")
+
+
+def build_common_ydl_opts(work_dir: Optional[Path] = None) -> dict[str, Any]:
+    """Κατασκευάζει τις κοινές επιλογές yt-dlp (EJS JS runtimes, ffmpeg, IPv4, ασφαλές αντίγραφο cookies)."""
+    opts: dict[str, Any] = {
+        # Ενεργοποίηση τόσο του Deno όσο και του Node.js για επίλυση των YouTube JS challenges (yt-dlp-ejs)
+        "js_runtimes": {
+            "deno": {},
+            "node": {},
+        },
+        "quiet": True,
+        "no_warnings": True,
+    }
+
+    ffmpeg_dir = find_ffmpeg_dir()
+    if ffmpeg_dir:
+        opts["ffmpeg_location"] = str(ffmpeg_dir)
+
+    if settings.force_ipv4:
+        opts["source_address"] = "0.0.0.0"
+
+    cookies_src = settings.resolved_cookies_file
+    if cookies_src.exists() and cookies_src.stat().st_size > 0:
+        # Αντιγραφή σε προσωρινό αρχείο ανά εργασία ώστε το yt-dlp να μην αλλοιώνει/κλειδώνει το master cookies.txt
+        if work_dir is not None:
+            work_dir.mkdir(parents=True, exist_ok=True)
+            working_copy = work_dir / "cookies_working.txt"
+            shutil.copy2(cookies_src, working_copy)
+            opts["cookiefile"] = str(working_copy)
+        else:
+            opts["cookiefile"] = str(cookies_src)
+    elif settings.cookies_from_browser.strip():
+        browser_spec = settings.cookies_from_browser.strip()
+        opts["cookiesfrombrowser"] = (browser_spec,)
+
+    return opts
 
 
 @dataclass
@@ -64,33 +135,38 @@ class AudioDownloader:
             }
         )
 
-        ydl_opts: dict[str, Any] = {
-            "format": "bestaudio[ext=m4a]/bestaudio/best",
-            "outtmpl": outtmpl,
-            "noplaylist": True,
-            "writethumbnail": True,
-            "quiet": True,
-            "no_warnings": True,
-            "postprocessors": postprocessors,
-        }
+        ydl_opts = build_common_ydl_opts(work_dir=job_temp_dir)
+        ydl_opts.update(
+            {
+                "format": "bestaudio[ext=m4a]/bestaudio/best",
+                "outtmpl": outtmpl,
+                "noplaylist": True,
+                "writethumbnail": True,
+                "postprocessors": postprocessors,
+            }
+        )
 
-        if settings.cookies_file.exists():
-            ydl_opts["cookiefile"] = str(settings.cookies_file)
-
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
-            if not info:
-                raise RuntimeError("Το yt-dlp δεν επέστρεψε πληροφορίες για το βίντεο.")
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(url, download=True)
+                if not info:
+                    raise RuntimeError("Το yt-dlp δεν επέστρεψε πληροφορίες για το βίντεο.")
+        except Exception as exc:
+            msg = str(exc)
+            if "Sign in to confirm" in msg and not settings.resolved_cookies_file.exists():
+                raise RuntimeError(
+                    f"{msg} — Συμβουλή Siphon: Πατήστε 'YouTube Cookies' πάνω δεξιά στο Siphon Dashboard "
+                    "για να ανεβάσετε ένα cookies.txt (ή ενεργοποιήστε FORCE_IPV4=true στο .env)."
+                ) from exc
+            raise
 
         audio_path = job_temp_dir / "track.m4a"
         if not audio_path.exists():
-            # Fallback αναζήτησης σε περίπτωση διαφορετικού ονόματος εξόδου
             m4a_files = list(job_temp_dir.glob("*.m4a"))
             if not m4a_files:
-                raise FileNotFoundError("Δεν παρήχθη αρχείο ήχου .m4a μετά τη λήψη.")
+                raise FileNotFoundError("Δεν παρήχθη αρχείο ήχου .m4a μετά τη λήψη (ελέγξτε την εγκατάσταση του ffmpeg).")
             audio_path = m4a_files[0]
 
-        # Εντοπισμός thumbnail και crop σε τετράγωνο 1:1 JPEG μέσω ffmpeg
         cropped_cover = self._crop_thumbnail_to_square_jpeg(job_temp_dir)
 
         return DownloadResult(
@@ -110,10 +186,11 @@ class AudioDownloader:
 
         src_thumb = thumb_candidates[0]
         out_jpg = job_temp_dir / "cover_square.jpg"
+        ffmpeg_bin = find_ffmpeg_executable()
 
-        if shutil.which("ffmpeg"):
+        if ffmpeg_bin:
             cmd = [
-                "ffmpeg",
+                ffmpeg_bin,
                 "-y",
                 "-i",
                 str(src_thumb),
@@ -136,7 +213,7 @@ class AudioDownloader:
             except Exception as exc:
                 logger.warning("Αποτυχία ffmpeg thumbnail crop, δοκιμή με Pillow: %s", exc)
 
-        # Εφεδρικό τετράγωνο crop μέσω Pillow αν δεν υπάρχει το ffmpeg τοπικά
+        # Εφεδρικό τετράγωνο crop μέσω Pillow
         try:
             from io import BytesIO
             from PIL import Image
