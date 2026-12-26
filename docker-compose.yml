@@ -1,0 +1,44 @@
+services:
+  navidrome:
+    image: deluan/navidrome:latest
+    container_name: navidrome
+    restart: unless-stopped
+    ports:
+      - "4533:4533"
+    environment:
+      # Αυτόματο scan κάθε 1 λεπτό + άμεσο scan μέσω Subsonic API από το Siphon
+      ND_SCANSCHEDULE: "@every 1m"
+      ND_LOGLEVEL: info
+      ND_SESSIONTIMEOUT: 24h
+      ND_BASEURL: ""
+      ND_AUTOIMPORTPLAYLISTS: "true"
+    volumes:
+      - "G:/Epektasi_Xeriou/navidrome/data:/data"
+      # Το Navidrome διαβάζει τον φάκελο μουσικής ως read-only (:ro)
+      - "C:/Users/Βασίλης/Desktop:/music:ro"
+    labels:
+      - "dev.dozzle.url=http://100.89.209.78:4533/"
+
+  siphon:
+    build: .
+    container_name: siphon
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      MUSIC_DIR: /music
+      DATA_DIR: /data
+      TEMP_DIR: /data/tmp
+      # Εσωτερική επικοινωνία στο ίδιο Docker network με το Navidrome
+      NAVIDROME_URL: ${NAVIDROME_URL:-http://navidrome:4533}
+    volumes:
+      # Δεδομένα SQLite ουράς (siphon.db), ιστορικού και προαιρετικό cookies.txt
+      - "G:/Epektasi_Xeriou/siphon/data:/data"
+      # Ο ίδιος φάκελος μουσικής με το Navidrome, με δικαιώματα εγγραφής (read-write)
+      - "C:/Users/Βασίλης/Desktop:/music"
+    depends_on:
+      - navidrome
+    labels:
+      - "dev.dozzle.url=http://100.89.209.78:8000/"

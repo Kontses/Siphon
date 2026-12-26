@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Siphon — Navidrome Music Ingestor</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-alt: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-hover: #34d399;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --info: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      line-height: 1.45;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 24px 16px 60px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .pulse {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand span {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .pill {
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    .field {
+      flex: 1 1 200px;
+    }
+    .field label {
+      display: block;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+    button {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    button:hover {
+      border-color: var(--muted);
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #022c22;
+      font-weight: 600;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    .btn-danger {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab.active {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: var(--accent);
+      color: #a7f3d0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 10px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.65);
+      vertical-align: top;
+    }
+    th {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .st-completed { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+    .st-pending, .st-editing { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+    .st-processing { background: rgba(168, 85, 247, 0.22); color: #d8b4fe; }
+    .st-needs_review { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+    .st-failed { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .subtext {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+      word-break: break-all;
+    }
+    .err-text {
+      font-size: 12px;
+      color: #fca5a5;
+      margin-top: 4px;
+    }
+    .edit-box {
+      margin-top: 10px;
+      padding: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .notice {
+      padding: 10px 13px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      color: #a7f3d0;
+    }
+    .notice.error {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(248, 113, 113, 0.4);
+      color: #fecaca;
+    }
+    @media (max-width: 720px) {
+      th:nth-child(3), td:nth-child(3) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <span class="pulse"></span>
+        <div>
+          <h1>Siphon</h1>
+          <span>Self-Hosted Music Ingestor για Navidrome &amp; Amperfy</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="health-pill" class="pill">Σύνδεση...</span>
+        <button id="scan-btn" type="button">Scan Navidrome</button>
+        <button id="refresh-btn" type="button">Ανανέωση</button>
+      </div>
+    </header>
+
+    <!-- Πλαίσιο εισαγωγής X-API-Key (αποθηκεύεται τοπικά στον browser) -->
+    <div id="auth-card" class="card" hidden>
+      <div class="row">
+        <div class="field">
+          <label for="api-key-input">Εισάγετε το API_KEY του Siphon (αποθηκεύεται τοπικά στον browser σας)</label>
+          <input type="password" id="api-key-input" placeholder="API_KEY από το .env" />
+        </div>
+        <button id="save-key-btn" class="btn-primary" type="button">Σύνδεση</button>
+      </div>
+    </div>
+
+    <div id="flash-box" class="notice" hidden></div>
+
+    <!-- Γρήγορη προσθήκη URL απευθείας από Web / Κινητό iOS -->
+    <div class="card">
+      <form id="ingest-form" class="row">
+        <div class="field" style="flex: 2 1 300px;">
+          <label for="ingest-url">Προσθήκη YouTube / YouTube Music URL (Κομμάτι ή Playlist)</label>
+          <input type="url" id="ingest-url" required placeholder="https://www.youtube.com/watch?v=..." />
+        </div>
+        <div class="field" style="flex: 1 1 160px;">
+          <label for="ingest-playlist">Λίστα .m3u (προαιρετικό)</label>
+          <input type="text" id="ingest-playlist" list="playlists-datalist" placeholder="π.χ. Chill" />
+          <datalist id="playlists-datalist"></datalist>
+        </div>
+        <button type="submit" class="btn-primary">Siphon +</button>
+      </form>
+    </div>
+
+    <!-- Φίλτρα Ουράς & Ιστορικού -->
+    <div class="tabs">
+      <button class="tab active" data-status="">Όλα</button>
+      <button class="tab" data-status="needs_review">Needs Review</button>
+      <button class="tab" data-status="pending">Στην Ουρά</button>
+      <button class="tab" data-status="processing">Εκτελούνται</button>
+      <button class="tab" data-status="failed">Αποτυχημένα</button>
+      <button class="tab" data-status="completed">Ολοκληρωμένα</button>
+    </div>
+
+    <div class="card" style="padding: 6px 14px; overflow-x: auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Κομμάτι / Metadata</th>
+            <th>Λίστα &amp; Αρχείο</th>
+            <th>Κατάσταση</th>
+            <th>Ενέργειες</th>
+          </tr>
+        </thead>
+        <tbody id="jobs-tbody">
+          <tr><td colspan="5" class="subtext">Φόρτωση εργασιών...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    // Ελαφρύς client διαχείρισης ουράς και review metadata του Siphon
+    const STORAGE_KEY = "siphon_api_key";
+    let currentFilter = "";
+    let openEditJobId = null;
+    let knownPlaylists = [];
+
+    const authCard = document.getElementById("auth-card");
+    const apiKeyInput = document.getElementById("api-key-input");
+    const healthPill = document.getElementById("health-pill");
+    const jobsTbody = document.getElementById("jobs-tbody");
+    const flashBox = document.getElementById("flash-box");
+
+    function getApiKey() {
+      return localStorage.getItem(STORAGE_KEY) || "";
+    }
+
+    function showFlash(msg, isError = false) {
+      flashBox.hidden = false;
+      flashBox.className = `notice${isError ? " error" : ""}`;
+      flashBox.textContent = msg;
+      setTimeout(() => { flashBox.hidden = true; }, 4500);
+    }
+
+    async function apiFetch(path, options = {}) {
+      const key = getApiKey();
+      if (!key) {
+        authCard.hidden = false;
+        throw new Error("Απαιτείται API Key.");
+      }
+      const resp = await fetch(path, {
+        ...options,
+        headers: {
+          "X-API-Key": key,
+          ...(options.body ? { "Content-Type": "application/json" } : {}),
+        },
+      });
+      if (resp.status === 401) {
+        authCard.hidden = false;
+        healthPill.textContent = "Μη έγκυρο API Key";
+        throw new Error("Μη έγκυρο X-API-Key.");
+      }
+      authCard.hidden = true;
+      if (resp.status === 204) return null;
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+      return data;
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.textContent = str || "";
+      return div.innerHTML;
+    }
+
+    async function loadHealthAndPlaylists() {
+      try {
+        const [h, pl] = await Promise.all([
+          apiFetch("/api/health"),
+          apiFetch("/api/playlists"),
+        ]);
+        healthPill.textContent = `Worker: ${h.worker_running ? "Ενεργός" : "Ανενεργός"} • yt-dlp ${h.yt_dlp_version} • Review: ${h.needs_review_jobs}`;
+        knownPlaylists = (pl && pl.playlists) || [];
+        const dl = document.getElementById("playlists-datalist");
+        dl.innerHTML = knownPlaylists.map((p) => `<option value="${escapeHtml(p)}"></option>`).join("");
+      } catch (_) {}
+    }
+
+    async function loadJobs() {
+      // Αν ο χρήστης επεξεργάζεται μια γραμμή, δεν κάνουμε auto-rerender τον πίνακα
+      if (openEditJobId !== null) return;
+      try {
+        const q = currentFilter ? `?status=${encodeURIComponent(currentFilter)}` : "";
+        const jobs = await apiFetch(`/api/jobs${q}`);
+        renderJobs(jobs);
+      } catch (err) {
+        jobsTbody.innerHTML = `<tr><td colspan="5" class="err-text">${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    function renderJobs(jobs) {
+      if (!jobs.length) {
+        jobsTbody.innerHTML = `<tr><td colspan="5" class="subtext">Δεν βρέθηκαν εργασίες για το επιλεγμένο φίλτρο.</td></tr>`;
+        return;
+      }
+
+      jobsTbody.innerHTML = jobs.map((j) => {
+        const artist = j.override_artist || j.detected_artist || "—";
+        const title = j.override_title || j.detected_title || j.source_id;
+        const album = j.override_album || j.detected_album || "Singles";
+        const conf = j.confidence != null ? ` • Conf: ${Math.round(j.confidence * 100)}%` : "";
+        const canCancel = ["pending", "editing", "failed"].includes(j.status);
+        const canRetry = j.status === "failed";
+
+        return `
+          <tr id="row-${j.id}">
+            <td>#${j.id}</td>
+            <td>
+              <strong>${escapeHtml(artist)} — ${escapeHtml(title)}</strong>
+              <div class="subtext">Άλμπουμ: ${escapeHtml(album)}${conf} • <a href="${escapeHtml(j.source_url)}" target="_blank" style="color:#38bdf8;">YouTube ↗</a></div>
+              ${j.error_message ? `<div class="err-text">${escapeHtml(j.error_message)}</div>` : ""}
+              <div id="edit-slot-${j.id}"></div>
+            </td>
+            <td>
+              <div>${j.playlist_name ? `Λίστα: <strong>${escapeHtml(j.playlist_name)}</strong>` : "—"}</div>
+              ${j.file_path ? `<div class="subtext">${escapeHtml(j.file_path)}</div>` : ""}
+            </td>
+            <td><span class="badge st-${escapeHtml(j.status)}">${escapeHtml(j.status)}</span></td>
+            <td>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" onclick="openInlineEdit(${j.id}, ${JSON.stringify(artist).replace(/"/g, '&quot;')}, ${JSON.stringify(title).replace(/"/g, '&quot;')}, ${JSON.stringify(album).replace(/"/g, '&quot;')}, ${JSON.stringify(j.playlist_name || '').replace(/"/g, '&quot;')})">Edit</button>
+                ${canRetry ? `<button type="button" class="btn-primary" onclick="retryJob(${j.id})">Retry</button>` : ""}
+                ${canCancel ? `<button type="button" class="btn-danger" onclick="deleteJob(${j.id})">✕</button>` : ""}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    window.openInlineEdit = (id, artist, title, album, playlist) => {
+      openEditJobId = id;
+      const slot = document.getElementById(`edit-slot-${id}`);
+      slot.innerHTML = `
+        <div class="edit-box">
+          <div class="row" style="margin-bottom:8px;">
+            <div class="field"><label>Καλλιτέχνης</label><input id="ed-art-${id}" value="${escapeHtml(artist === '—' ? '' : artist)}" /></div>
+            <div class="field"><label>Τίτλος</label><input id="ed-tit-${id}" value="${escapeHtml(title)}" /></div>
+          </div>
+          <div class="row" style="margin-bottom:10px;">
+            <div class="field"><label>Άλμπουμ</label><input id="ed-alb-${id}" value="${escapeHtml(album)}" /></div>
+            <div class="field"><label>Λίστα .m3u</label><input id="ed-pl-${id}" list="playlists-datalist" value="${escapeHtml(playlist)}" /></div>
+          </div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button type="button" onclick="closeInlineEdit(${id})">Άκυρο</button>
+            <button type="button" class="btn-primary" onclick="saveInlineEdit(${id})">Αποθήκευση &amp; Εφαρμογή</button>
+          </div>
+        </div>
+      `;
+    };
+
+    window.closeInlineEdit = (id) => {
+      openEditJobId = null;
+      const slot = document.getElementById(`edit-slot-${id}`);
+      if (slot) slot.innerHTML = "";
+      loadJobs();
+    };
+
+    window.saveInlineEdit = async (id) => {
+      try {
+        await apiFetch(`/api/jobs/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            artist: document.getElementById(`ed-art-${id}`).value.trim(),
+            title: document.getElementById(`ed-tit-${id}`).value.trim(),
+            album: document.getElementById(`ed-alb-${id}`).value.trim(),
+            playlist_name: document.getElementById(`ed-pl-${id}`).value.trim(),
+            requeue: true,
+          }),
+        });
+        openEditJobId = null;
+        showFlash(`Το job #${id} ενημερώθηκε επιτυχώς!`);
+        await loadHealthAndPlaylists();
+        await loadJobs();
+      } catch (err) {
+        showFlash(err.message, true);
+      }
+    };
+
+    window.retryJob = async (id) => {
+      try {
+        await apiFetch(`/api/jobs/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ requeue: true }),
+        });
+        showFlash(`Το job #${id} μπήκε ξανά στην ουρά.`);
+        await loadJobs();
+      } catch (err) {
+        showFlash(err.message, true);
+      }
+    };
+
+    window.deleteJob = async (id) => {
+      try {
+        await apiFetch(`/api/jobs/${id}`, { method: "DELETE" });
+        showFlash(`Το job #${id} αφαιρέθηκε.`);
+        await loadJobs();
+      } catch (err) {
+        showFlash(err.message, true);
+      }
+    };
+
+    document.getElementById("save-key-btn").addEventListener("click", () => {
+      const val = apiKeyInput.value.trim();
+      if (val) {
+        localStorage.setItem(STORAGE_KEY, val);
+        loadHealthAndPlaylists();
+        loadJobs();
+      }
+    });
+
+    document.getElementById("ingest-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const urlInp = document.getElementById("ingest-url");
+      const plInp = document.getElementById("ingest-playlist");
+      try {
+        const res = await apiFetch("/api/ingest", {
+          method: "POST",
+          body: JSON.stringify({
+            url: urlInp.value.trim(),
+            playlist_name: plInp.value.trim() || null,
+          }),
+        });
+        urlInp.value = "";
+        showFlash(`Προστέθηκαν ${res.queued_count} κομμάτια (Παραλείφθηκαν διπλότυπα: ${res.skipped_duplicates}).`);
+        await loadHealthAndPlaylists();
+        await loadJobs();
+      } catch (err) {
+        showFlash(err.message, true);
+      }
+    });
+
+    document.getElementById("scan-btn").addEventListener("click", async () => {
+      try {
+        const res = await apiFetch("/api/navidrome/scan", { method: "POST" });
+        showFlash(
+          res.triggered
+            ? "Στάλθηκε εντολή startScan στο Navidrome!"
+            : "Δεν έχουν οριστεί διαπιστευτήρια Navidrome στο .env (το Navidrome θα κάνει αυτόματο scan ανά 1m)."
+        );
+      } catch (err) {
+        showFlash(err.message, true);
+      }
+    });
+
+    document.getElementById("refresh-btn").addEventListener("click", () => {
+      openEditJobId = null;
+      loadHealthAndPlaylists();
+      loadJobs();
+    });
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.status || "";
+        openEditJobId = null;
+        loadJobs();
+      });
+    });
+
+    if (!getApiKey()) {
+      authCard.hidden = false;
+    } else {
+      loadHealthAndPlaylists();
+      loadJobs();
+    }
+
+    setInterval(() => {
+      if (getApiKey() && openEditJobId === null) {
+        loadHealthAndPlaylists();
+        loadJobs();
+      }
+    }, 4000);
+  </script>
+</body>
+</html>

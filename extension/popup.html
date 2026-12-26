@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <title>Siphon — Ρυθμίσεις</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="brand">
+        <span class="dot"></span>
+        <h1>Siphon</h1>
+      </div>
+      <a href="#" id="open-dashboard" class="dash-link" title="Άνοιγμα Web UI">Dashboard ↗</a>
+    </div>
+
+    <div class="field">
+      <label for="backend-url">Siphon Backend URL (LAN ή Tailscale)</label>
+      <input type="url" id="backend-url" placeholder="http://100.89.209.78:8000" />
+    </div>
+
+    <div class="field">
+      <label for="api-key">API Key (X-API-Key)</label>
+      <input type="password" id="api-key" placeholder="Το API_KEY από το .env" />
+    </div>
+
+    <div class="field">
+      <label for="default-playlist">Προεπιλεγμένη Λίστα .m3u (προαιρετικό)</label>
+      <input type="text" id="default-playlist" placeholder="π.χ. Favorites (ή κενό)" />
+    </div>
+
+    <button id="save-btn" class="primary-btn">Αποθήκευση &amp; Δοκιμή Σύνδεσης</button>
+    <div id="status-box" class="status-box" hidden></div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

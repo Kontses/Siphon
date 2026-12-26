@@ -1,0 +1,3 @@
+# Εξασφάλιση LF καταλήξεων γραμμής για απρόσκοπτη λειτουργία μέσα σε Linux Docker containers
+* text=auto eol=lf
+*.png binary

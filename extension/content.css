@@ -1,0 +1,244 @@
+/* Στυλ του Siphon για το κουμπί στο YouTube/YT Music, το Optimistic Toast και το Edit Modal */
+
+.siphon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  margin-left: 8px;
+  border-radius: 18px;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.14);
+  color: #ecfdf5;
+  font-family: "Roboto", "YouTube Sans", Arial, sans-serif;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+  user-select: none;
+  white-space: nowrap;
+  z-index: 5;
+}
+
+/* Προσαρμογή σε light theme του YouTube αν ο χρήστης δεν έχει dark mode */
+html:not([dark]) .siphon-btn {
+  background: #ecfdf5;
+  border-color: #10b981;
+  color: #065f46;
+}
+
+.siphon-btn:hover {
+  background: rgba(16, 185, 129, 0.28);
+  border-color: #10b981;
+}
+
+html:not([dark]) .siphon-btn:hover {
+  background: #d1fae5;
+}
+
+.siphon-btn:active {
+  transform: scale(0.97);
+}
+
+.siphon-btn.siphon-loading {
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.siphon-btn.siphon-saved {
+  background: rgba(16, 185, 129, 0.32);
+  border-color: #34d399;
+}
+
+.siphon-btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* Κοντέινερ μη-δεσμευτικού Toast κάτω δεξιά */
+#siphon-toast-root {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 2147483646;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-family: "Inter", "Roboto", system-ui, -apple-system, sans-serif;
+}
+
+.siphon-toast {
+  width: 350px;
+  background: rgba(17, 24, 39, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 12px;
+  padding: 13px 15px 15px;
+  color: #f9fafb;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.5);
+  position: relative;
+  overflow: hidden;
+  animation: siphonSlideIn 0.2s ease-out;
+}
+
+.siphon-toast.siphon-toast-error {
+  border-color: rgba(248, 113, 113, 0.55);
+}
+
+@keyframes siphonSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.siphon-toast-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #34d399;
+  margin-bottom: 5px;
+}
+
+.siphon-toast-error .siphon-toast-header {
+  color: #f87171;
+}
+
+.siphon-toast-track {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #f3f4f6;
+  line-height: 1.35;
+  margin-bottom: 10px;
+  word-break: break-word;
+}
+
+.siphon-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.siphon-mini-btn {
+  padding: 5px 11px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f9fafb;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.siphon-mini-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.siphon-mini-btn-primary {
+  background: #10b981;
+  border-color: #10b981;
+  color: #052e16;
+  font-weight: 600;
+}
+
+.siphon-mini-btn-primary:hover {
+  background: #34d399;
+}
+
+.siphon-progress-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  width: 100%;
+  transform-origin: left center;
+  animation: siphonCountdown 5s linear forwards;
+}
+
+@keyframes siphonCountdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Inline Edit Modal για παράκαμψη Καλλιτέχνη, Τίτλου, Άλμπουμ & Λίστας */
+.siphon-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: rgba(0, 0, 0, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Inter", "Roboto", system-ui, -apple-system, sans-serif;
+}
+
+.siphon-modal {
+  width: 400px;
+  max-width: calc(100vw - 32px);
+  background: #111827;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 14px;
+  padding: 20px;
+  color: #f9fafb;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
+}
+
+.siphon-modal h3 {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #ecfdf5;
+}
+
+.siphon-field {
+  margin-bottom: 12px;
+}
+
+.siphon-field label {
+  display: block;
+  font-size: 12px;
+  color: #9ca3af;
+  margin-bottom: 4px;
+}
+
+.siphon-field input,
+.siphon-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #374151;
+  background: #1f2937;
+  color: #f9fafb;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.siphon-field input:focus,
+.siphon-field select:focus {
+  border-color: #10b981;
+}
+
+.siphon-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
